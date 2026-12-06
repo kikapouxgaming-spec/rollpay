@@ -127,6 +127,7 @@ input,textarea{font:inherit;color:var(--text)}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-right:4px;background:#1c2a3b;color:var(--blue)}
 .tag.p{background:#12301f;color:var(--green)}
 .note{font-size:12px;color:var(--mut);margin-top:6px}
+.dh{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:14px 2px 6px}.dh:first-child{margin-top:4px}.dh b{font-size:14px;text-transform:capitalize}.dh small{display:block;color:var(--mut);font-size:11px;margin-top:2px}.dh>span{font-weight:800;font-size:15px;color:var(--acc);white-space:nowrap}
 .row .rep{flex:none;height:32px;padding:0 10px;border-radius:10px;border:1px solid var(--line);color:var(--acc);font-size:12px;font-weight:700}
 .row .rep:active{background:var(--card2)}
 body.past .row .rep{display:none}
@@ -682,7 +683,26 @@ function render(){
   var old=S.items.length-list.length;
   $("#storeNote").textContent=(storageOK?"Données enregistrées sur cet appareil":"Sauvegarde locale indisponible ici : données perdues à la fermeture")+(old?" · "+old+" ligne"+(old>1?"s":"")+" des mois précédents conservée"+(old>1?"s":""):"");
   save();paintRemind();
-  $("#list").innerHTML=list.length?list.map(rowHtml).join(""):'<div class="empty">Rien pour ce mois.<br>Ajoutez un trajet ou un ticket ci-dessus.</div>';
+  $("#list").innerHTML=list.length?dayGroups(list):'<div class="empty">Rien pour ce mois.<br>Ajoutez un trajet ou un ticket ci-dessus.</div>';
+}
+var DOW=["dim.","lun.","mar.","mer.","jeu.","ven.","sam."];
+function dayLbl(d){var p=d.split("-"),dt=new Date(+p[0],+p[1]-1,+p[2]);return DOW[dt.getDay()]+" "+(+p[2])+"/"+p[1]}
+function dayGroups(list){
+  var asc=list.slice().reverse().filter(function(i){return i.kind!=="ticket"}),run={},c=0;
+  asc.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id}).forEach(function(i){c+=i.km;run[i.date]=c});
+  var out="",last=null;
+  list.forEach(function(i){
+    if(i.date!==last){last=i.date;
+      var pro=0,per=0,fr=0;list.forEach(function(j){if(j.date!==last||j.kind==="ticket")return;var k=+j.km||0;if(usageOf(j)==="perso")per+=k;else{pro+=k;fr+=proKm(j)-effKm(j)}});
+      var tot=pro+per,sub=[];
+      if(per>0&&pro>0)sub.push("Pro "+kmf(pro)+" · Perso "+kmf(per));
+      if(fr>0)sub.push("franchise −"+kmf(fr)+" → "+kmf(pro-fr)+" km remboursables");
+      sub.push("cumul du mois "+kmf(run[last]||0)+" km");
+      out+='<div class="dh"><div><b>'+dayLbl(last)+'</b><small>'+sub.join(" · ")+'</small></div><span>'+(tot>0?kmf(tot)+" km":"—")+'</span></div>';
+    }
+    out+=rowHtml(i);
+  });
+  return out;
 }
 function odoRange(i){return nf(i.start,0)+" → "+nf(i.end,0)+" km"}
 function motifOf(i){var m=i.motif||"";if(usageOf(i)==="perso"){if(!m||m==="Tournée")return"Trajet perso";if(m==="Déplacement pro")return"Déplacement perso"}return m||(i.kind==="odo"?"Tournée":"")}
