@@ -127,6 +127,13 @@ input,textarea{font:inherit;color:var(--text)}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-right:4px;background:#1c2a3b;color:var(--blue)}
 .tag.p{background:#12301f;color:var(--green)}
 .note{font-size:12px;color:var(--mut);margin-top:6px}
+.row .rep{flex:none;height:32px;padding:0 10px;border-radius:10px;border:1px solid var(--line);color:var(--acc);font-size:12px;font-weight:700}
+.row .rep:active{background:var(--card2)}
+body.past .row .rep{display:none}
+.remind{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:10px 0 0;padding:10px 12px;border:1px dashed #5b6a2a;border-radius:12px;font-size:13px;color:var(--mut)}
+.remind button{flex:none;color:var(--acc);font-weight:700;font-size:13px;padding:6px 8px}
+.remind[hidden],.offl[hidden]{display:none}
+.offl{position:fixed;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:80;background:#2a2f38;color:#c9d2de;border:1px solid #3d4552;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;pointer-events:none}
 .chk{display:flex;gap:10px;align-items:flex-start;margin:12px 0 4px;padding:12px;border:1px solid var(--line,#26303c);border-radius:12px;font-size:14px;cursor:pointer}
 .chk input{width:20px;height:20px;margin:0;flex:none;accent-color:#b8ff3d}
 body.soc.ikmix .tot{display:flex}
@@ -211,6 +218,8 @@ body.past .acts,body.past .row .del{display:none}
     <button class="act a3" onclick="openGas()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M7 8h4"/></svg><span>Essence proche</span></button>
   </section>
 
+  <div class="remind" id="remind" hidden><span id="remindTxt"></span><button onclick="openDoc()">Fin de mois</button></div>
+
   <section class="hist">
     <h2>Historique du mois <small id="cnt"></small></h2>
     <div id="list"></div>
@@ -267,9 +276,9 @@ body.past .acts,body.past .row .del{display:none}
   <div class="grab"></div>
   <h3>Paramètres &amp; données <button onclick="closeSheets()">Fermer</button></h3>
   <p class="t">Vos données sont enregistrées uniquement sur cet appareil. Exportez une sauvegarde pour ne rien perdre en changeant de téléphone ou de navigateur.</p>
-  <button class="cta" style="margin-top:6px" onclick="RP.exportData()">Exporter une sauvegarde (JSON)</button>
+  <button class="cta" style="margin-top:6px" onclick="RP.exportData()">Sauvegarder (JSON)</button>
   <button class="link" onclick="RP.copyData()">Copier la sauvegarde dans le presse-papiers</button>
-  <label class="danger" style="display:flex;align-items:center;justify-content:center;border-color:var(--line);color:var(--text);cursor:pointer">Importer une sauvegarde<input type="file" id="impFile" accept=".json,application/json" hidden></label>
+  <label class="danger" style="display:flex;align-items:center;justify-content:center;border-color:var(--line);color:var(--text);cursor:pointer">Importer<input type="file" id="impFile" accept=".json,application/json" hidden></label>
   <p class="note">L’import remplace les données actuelles.</p>
   <button class="danger" id="wipeBtn" onclick="RP.wipe()">Effacer toutes mes données</button>
 </div>
@@ -447,10 +456,12 @@ html,body{background:#fff!important;height:auto!important;overflow:visible!impor
 <div class="docbar" id="docbar" hidden>
   <button onclick="closeDoc()">← Retour</button>
   <button onclick="copyDoc()">Copier</button>
+  <button onclick="exportCsv()">Export CSV</button>
   <button class="p" onclick="printDoc()">Exporter PDF</button>
 </div>
 
 <div class="toast" id="toast"></div>
+<div class="offl" id="offl" hidden>Hors ligne · données enregistrées sur l’appareil</div>
 
 <script>
 (function(){
@@ -470,7 +481,7 @@ function norm(s){return s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase()}
 var KEY="rollpay.v1",storageOK=true,FUELS=["gazole","e10","sp95","sp98","e85","gplc"];
 
 function load(){
-  var st={cv:5,fuel:"gazole",profile:{name:"",company:"",home:""},items:[],odo:null,odoMotif:"",tab:"quick",vt:"perso",ikMix:false,ob:false};
+  var st={cv:5,fuel:"gazole",profile:{name:"",company:"",home:""},items:[],odo:null,odoMotif:"",tab:"quick",vt:"perso",ikMix:false,exp:{},ob:false};
   try{
     localStorage.setItem(KEY+".t","1");localStorage.removeItem(KEY+".t");
     var raw=localStorage.getItem(KEY);
@@ -478,7 +489,7 @@ function load(){
       var o=JSON.parse(raw);
       if(o&&Array.isArray(o.items)&&RATES[o.cv]){
         st.cv=o.cv;st.ob=true;st.fuel=FUELS.indexOf(o.fuel)>-1?o.fuel:"gazole";
-        st.odo=typeof o.odo==="number"?o.odo:null;st.odoMotif=String(o.odoMotif||"");st.tab=o.tab==="odo"?"odo":"quick";st.vt=o.vt==="societe"?"societe":"perso";st.ikMix=o.ikMix===true;
+        st.odo=typeof o.odo==="number"?o.odo:null;st.odoMotif=String(o.odoMotif||"");st.tab=o.tab==="odo"?"odo":"quick";st.vt=o.vt==="societe"?"societe":"perso";st.ikMix=o.ikMix===true;st.exp=(o.exp&&typeof o.exp==="object"&&!Array.isArray(o.exp))?o.exp:{};
         st.profile={name:String(o.profile&&o.profile.name||""),company:String(o.profile&&o.profile.company||""),home:String(o.profile&&o.profile.home||"")};
         st.items=o.items.filter(function(i){return i&&typeof i.date==="string"&&typeof i.id==="number"});
       }
@@ -489,7 +500,7 @@ function load(){
 var S=load();
 var uid=S.items.reduce(function(m,i){return Math.max(m,i.id)},100);
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify({v:1,cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt,ikMix:S.ikMix,ob:S.ob}))}catch(e){storageOK=false}
+  try{localStorage.setItem(KEY,JSON.stringify({v:1,cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt,ikMix:S.ikMix,exp:S.exp,ob:S.ob}))}catch(e){storageOK=false}
 }
 function mkey(y,m){return y+"-"+String(m+1).padStart(2,"0")}
 function isPast(){return Y!==CY||M!==CM}
@@ -563,7 +574,7 @@ function render(){
   $("#cnt").textContent=list.length+" ligne"+(list.length>1?"s":"");
   var old=S.items.length-list.length;
   $("#storeNote").textContent=(storageOK?"Données enregistrées sur cet appareil":"Sauvegarde locale indisponible ici : données perdues à la fermeture")+(old?" · "+old+" ligne"+(old>1?"s":"")+" des mois précédents conservée"+(old>1?"s":""):"");
-  save();
+  save();paintRemind();
   $("#list").innerHTML=list.length?list.map(rowHtml).join(""):'<div class="empty">Rien pour ce mois.<br>Ajoutez un trajet ou un ticket ci-dessus.</div>';
 }
 function odoRange(i){return nf(i.start,0)+" → "+nf(i.end,0)+" km"}
@@ -576,7 +587,7 @@ function rowHtml(i){
   else if(i.kind==="trip"){cls="trip";title=esc(routeOf(i)||(usageOf(i)==="perso"?"Trajet perso":"Trajet pro"))+(i.rt?" · A/R":"");sub=fdate(i.date)+" · "+esc(motifOf(i))+uchip(i);v1=kmf(i.km)+" km";v2=ikTxt(i)}
   else if(i.kind==="detour"){cls="detour";title="Détour essence";sub=fdate(i.date)+" · "+esc(i.station)+uchip(i);v1="+"+kmf(i.km)+" km";v2=ikTxt(i)}
   else{cls=i.type;title=(i.type==="peage"?"Péage":"Stationnement")+(i.lieu?" · "+esc(i.lieu):"");sub=fdate(i.date)+' · <span class="chip '+i.status+'">'+STATUS[i.status]+"</span>"+uchip(i);v1=eur(i.amount)}
-  return '<div class="row '+cls+'"><div class="ico">'+ICONS[cls]+'</div><div class="m"><b>'+title+"</b><small>"+sub+'</small></div><div class="v"><b>'+v1+"</b>"+v2+'</div><button class="del" aria-label="Supprimer" onclick="RP.del('+i.id+')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>';
+  return '<div class="row '+cls+'"><div class="ico">'+ICONS[cls]+'</div><div class="m"><b>'+title+"</b><small>"+sub+'</small></div><div class="v"><b>'+v1+"</b>"+v2+'</div>'+(i.kind==="ticket"?"":'<button class="rep" aria-label="Répéter cette ligne" onclick="RP.repeat('+i.id+')">Répéter</button>')+'<button class="del" aria-label="Supprimer" onclick="RP.del('+i.id+')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>';
 }
 
 /* ---------- sheets / toast ---------- */
@@ -594,6 +605,50 @@ function del(id){
   var idx=S.items.findIndex(function(i){return i.id===id});if(idx<0)return;
   var it=S.items.splice(idx,1)[0];render();if($("#sh-gas").classList.contains("on"))renderGas();
   toast("Ligne supprimée","Annuler",function(){S.items.push(it);render();if($("#sh-gas").classList.contains("on"))renderGas()});
+}
+function repeatItem(id){
+  var src=S.items.filter(function(i){return i.id===id})[0];if(!src||src.kind==="ticket")return;
+  var prevOdo=S.odo,it=JSON.parse(JSON.stringify(src));
+  it.id=++uid;it.date=todayIso();delete it.os;delete it.oe;
+  if(it.kind==="odo"){var a=S.odo!=null?S.odo:src.start;it.start=a;it.end=a+src.km;S.odo=it.end}
+  else stampOdo(it);
+  S.items.push(it);render();if($("#sh-gas").classList.contains("on"))renderGas();
+  toast("Ligne répétée · +"+kmf(it.km)+" km","Annuler",function(){
+    var k=S.items.indexOf(it);if(k>-1)S.items.splice(k,1);
+    if(it.kind==="odo")S.odo=prevOdo;else if(typeof it.os==="number")S.odo=it.os;
+    render();if($("#sh-gas").classList.contains("on"))renderGas()});
+}
+function markExp(){var l=cur().length;if(l){S.exp[mkey(Y,M)]=l;save();paintRemind()}}
+function paintRemind(){
+  var n=cur().length,e=S.exp[mkey(Y,M)];
+  var on=!isPast()&&NOW.getDate()>=25&&n>0&&e!==n;
+  $("#remind").hidden=!on;
+  if(on)$("#remindTxt").textContent="Fin de mois : "+n+" ligne"+(n>1?"s":"")+" pas encore exportée"+(n>1?"s":"")+" ce mois-ci.";
+}
+function csvCell(v){v=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+function csvNum(n,d){return Number(n).toFixed(d).replace(".",",")}
+function csvDate(s){var p=s.split("-");return p[2]+"/"+p[1]+"/"+p[0]}
+function exportCsv(){
+  var ik=showIk(),H=["Date","Type","Libellé","Motif","Usage","Km"];if(ik)H.push("IK (€)");H.push("Frais annexes (€)","Justificatif");
+  var rows=[H],list=cur().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
+  list.forEach(function(i){
+    var pr=usageOf(i)==="perso",r;
+    if(i.kind==="ticket")r=[csvDate(i.date),i.type==="peage"?"Péage":"Stationnement",i.lieu||"","",pr?"Perso":"Pro","",];
+    else r=[csvDate(i.date),i.kind==="odo"?"Compteur":i.kind==="detour"?"Détour carburant":"Trajet",i.kind==="odo"?odoRange(i):i.kind==="detour"?i.station:routeOf(i)+(i.rt?" (A/R)":""),motifOf(i),pr?"Perso":"Pro",csvNum(i.km,1)];
+    if(ik)r.push(i.kind!=="ticket"&&!pr?csvNum(ikOf(i.km),2):"");
+    r.push(i.kind==="ticket"&&!pr?csvNum(i.amount,2):"",i.kind==="ticket"?STATUS[i.status]:"");
+    rows.push(r);
+  });
+  var t=totals(),T=["TOTAL Pro","","","","Pro",csvNum(t.km,1)];if(ik)T.push(csvNum(t.ik,2));T.push(csvNum(t.ann,2),"");rows.push(T);
+  rows.push(["TOTAL Perso (non remboursé)","","","","Perso",csvNum(t.perso,1)].concat(ik?[""]:[],["",""]));
+  if(ik)rows.push(["TOTAL À REMBOURSER","","","","","",csvNum(t.tot,2),"",""]);
+  var txt="\uFEFF"+rows.map(function(r){return r.map(csvCell).join(";")}).join("\r\n")+"\r\n";
+  try{
+    var b=new Blob([txt],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");
+    a.href=URL.createObjectURL(b);a.download="rollpay-"+mkey(Y,M)+".csv";
+    document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},1500);
+    markExp();toast("Fichier CSV exporté");
+  }catch(e){toast("Export impossible ici : ouvrez RollPay dans son propre onglet")}
 }
 function fillProfile(){$("#pfName").value=S.profile.name;$("#pfCompany").value=S.profile.company;$("#pfHome").value=S.profile.home||""}
 function pf(){S.profile.name=$("#pfName").value;S.profile.company=$("#pfCompany").value;S.profile.home=$("#pfHome").value.trim();render()}
@@ -621,7 +676,7 @@ function importData(file){
     try{
       var o=JSON.parse(r.result);
       if(!o||o.app!=="RollPay"||!Array.isArray(o.items)||!RATES[o.cv])throw new Error("format");
-      S.cv=o.cv;S.fuel=FUELS.indexOf(o.fuel)>-1?o.fuel:"gazole";S.vt=o.vt==="societe"?"societe":"perso";S.ikMix=o.ikMix===true;
+      S.cv=o.cv;S.fuel=FUELS.indexOf(o.fuel)>-1?o.fuel:"gazole";S.vt=o.vt==="societe"?"societe":"perso";S.ikMix=o.ikMix===true;S.exp={};
       S.odo=typeof o.odo==="number"?o.odo:null;S.odoMotif=String(o.odoMotif||"");S.tab=o.tab==="odo"?"odo":"quick";
       S.profile={name:String(o.profile&&o.profile.name||""),company:String(o.profile&&o.profile.company||""),home:String(o.profile&&o.profile.home||"")};
       S.items=o.items.filter(function(i){return i&&typeof i.date==="string"&&typeof i.id==="number"});
@@ -636,7 +691,7 @@ function wipe(){
   var b=$("#wipeBtn");
   if(!wipeT){b.textContent="Confirmer : tout effacer définitivement";wipeT=setTimeout(function(){wipeT=null;b.textContent="Effacer toutes mes données"},5000);return}
   clearTimeout(wipeT);wipeT=null;b.textContent="Effacer toutes mes données";
-  S.items=[];S.profile={name:"",company:"",home:""};S.odo=null;S.odoMotif="";S.vt="perso";S.ikMix=false;S.cv=5;S.ob=false;GS.st=null;
+  S.items=[];S.profile={name:"",company:"",home:""};S.odo=null;S.odoMotif="";S.vt="perso";S.ikMix=false;S.exp={};S.cv=5;S.ob=false;GS.st=null;
   fillProfile();fillVt();renderCv();closeSheets();goCurrent();save();openSheet("sh-welcome");
 }
 function routeOf(i){if(!i.to)return i.from||"";return(i.from?i.from+" ":"")+"→ "+i.to}
@@ -733,25 +788,31 @@ function setTripTab(t,noSave){
   if(!noSave)save();
 }
 function odNum(el){var d=el.value.replace(/\D/g,"");return d===""?null:parseInt(d,10)}
-function odFmt(el){var n=odNum(el);if(n!=null)el.value=nf(n,0)}
+function odFmt(el){var n=el.id==="odEnd"?odEndVal():odNum(el);if(n!=null)el.value=nf(n,0);if(el.id==="odEnd")odChange()}
+function odEndVal(){
+  var s=odNum($("#odStart")),raw=$("#odEnd").value.replace(/\D/g,""),e=raw===""?null:parseInt(raw,10);
+  if(e!=null&&s!=null&&raw.length<=3&&e<s){var m=Math.pow(10,raw.length),c=s-s%m+e;if(c<=s)c+=m;return c}
+  return e;
+}
 function odMarkChips(){var v=$("#odMotif").value.trim();document.querySelectorAll("#odChips button").forEach(function(b){b.classList.toggle("on",b.textContent===v)})}
 function odMotif(m){$("#odMotif").value=($("#odMotif").value.trim()===m)?"":m;odMarkChips()}
 function odMotifTyped(){odMarkChips()}
 function odChange(){
-  var s=odNum($("#odStart")),e=odNum($("#odEnd")),res=$("#odRes"),btn=$("#odAdd"),fl=[];
+  var s=odNum($("#odStart")),e=odEndVal(),res=$("#odRes"),btn=$("#odAdd"),fl=[];
   btn.disabled=true;res.className="odres";
   if(e==null){res.className="odres idle";res.textContent="Saisissez le km à l’arrivée";$("#odFlags").innerHTML="";return}
   if(s==null){res.className="odres idle";res.textContent="Renseignez le km au départ";$("#odFlags").innerHTML="";return}
   if(e<s){res.className="odres bad";res.textContent="⚠ Le km d’arrivée ("+nf(e,0)+") est inférieur au km de départ ("+nf(s,0)+")";$("#odFlags").innerHTML="";return}
   var km=e-s;
   if(km===0){res.className="odres idle";res.textContent="0 km parcouru : rien à ajouter";$("#odFlags").innerHTML="";return}
-  res.className="odres ok";res.innerHTML="+ "+nf(km,0)+" km parcourus"+(showIk()&&tu!=="perso"?" <small>("+eur(ikOf(km))+")</small>":"");
+  var short=$("#odEnd").value.replace(/\D/g,"").length<=3&&e!==odNum($("#odEnd"));
+  res.className="odres ok";res.innerHTML="+ "+nf(km,0)+" km parcourus"+(short?" · arrivée "+nf(e,0):"")+(showIk()&&tu!=="perso"?" <small>("+eur(ikOf(km))+")</small>":"");
   if(km>1000)fl.push("Plus de 1 000 km : vérifiez les deux relevés");
   $("#odFlags").innerHTML=fl.map(function(x){return"<li>"+esc(x)+"</li>"}).join("");
   btn.disabled=false;
 }
 function addOdo(){
-  var s=odNum($("#odStart")),e=odNum($("#odEnd"));if(s==null||e==null||e<=s)return;
+  var s=odNum($("#odStart")),e=odEndVal();if(s==null||e==null||e<=s)return;
   var m=$("#odMotif").value.trim()||(tu==="perso"?"Trajet perso":"Tournée"),km=e-s;
   S.items.push({id:++uid,kind:"odo",date:todayIso(),motif:m,start:s,end:e,km:km,usage:tu});
   S.odo=e;if(tu!=="perso")S.odoMotif=$("#odMotif").value.trim();
@@ -941,6 +1002,7 @@ function openDoc(){
 }
 function closeDoc(){$("#doc").hidden=true;$("#docbar").hidden=true;document.body.style.overflow=""}
 function copyDoc(){
+  markExp();
   if(isSoc()){copySoc();return}
   var d=docData(),t=d.t,L=[];
   L.push("NOTE DE FRAIS – "+MONTHS[M]+" "+Y,(S.profile.company||"")+(S.profile.name?" · "+S.profile.name:""),"Véhicule : "+S.cv+" CV · "+nf(rate(),3)+" €/km","","TRAJETS");
@@ -952,6 +1014,7 @@ function copyDoc(){
   try{navigator.clipboard.writeText(txt).then(function(){toast("Récapitulatif copié")},function(){toast("Copie impossible ici")})}catch(e){toast("Copie impossible ici")}
 }
 function printDoc(){
+  markExp();
   try{window.print();toast("Choisissez « Enregistrer au format PDF ». Rien ne s’ouvre ? Ouvrez RollPay dans son propre onglet.")}
   catch(e){toast("Impression bloquée ici : ouvrez RollPay dans son propre onglet")}
 }
@@ -979,7 +1042,7 @@ $("#tkFile").addEventListener("change",function(e){
   var url=null;try{url=URL.createObjectURL(f)}catch(x){}
   attachPhoto(url);
 });
-window.monthStep=monthStep;window.goCurrent=goCurrent;window.locate=locate;window.addManualDetour=addManualDetour;window.RP={setIkMix:setIkMix,start:start,exportData:exportData,copyData:copyData,wipe:wipe,setVt:setVt,del:del,setCv:setCv,addDetour:addDetour,pf:pf};
+window.monthStep=monthStep;window.goCurrent=goCurrent;window.locate=locate;window.addManualDetour=addManualDetour;window.exportCsv=exportCsv;window.RP={repeat:repeatItem,setIkMix:setIkMix,start:start,exportData:exportData,copyData:copyData,wipe:wipe,setVt:setVt,del:del,setCv:setCv,addDetour:addDetour,pf:pf};
 window.openSheet=openSheet;window.closeSheets=closeSheets;window.openTrip=openTrip;window.setTripTab=setTripTab;window.odChange=odChange;window.odFmt=odFmt;window.odMotif=odMotif;window.odMotifTyped=odMotifTyped;window.addOdo=addOdo;window.openTicket=openTicket;window.openGas=openGas;
 window.tripInput=tripInput;window.fillTrip=fillTrip;window.setRt=setRt;window.stepKm=stepKm;window.kmTyped=kmTyped;window.addTrip=addTrip;
 window.setUsage=setUsage;window.setTkUsage=setTkUsage;window.setTkType=setTkType;window.setTkStatus=setTkStatus;window.tkChange=tkChange;window.addTicket=addTicket;
@@ -1020,6 +1083,9 @@ function setupPwa(){
   }catch(e){}
 }
 setupPwa();paintInstall();
+function paintOff(){$("#offl").hidden=navigator.onLine!==false}
+window.addEventListener("online",paintOff);window.addEventListener("offline",paintOff);paintOff();
+try{if("serviceWorker"in navigator&&(location.protocol==="https:"||location.protocol==="http:"))window.addEventListener("load",function(){navigator.serviceWorker.register("./sw.js").catch(function(){})})}catch(e){}
 if(!SR)$("#micBtn").classList.add("off");
 fillProfile();fillVt();renderCv();render();
 $("#impFile").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0];if(f)importData(f);e.target.value=""});
