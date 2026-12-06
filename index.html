@@ -211,7 +211,7 @@ body.past .acts,body.past .row .del{display:none}
     <h2>Historique du mois <small id="cnt"></small></h2>
     <div id="list"></div>
   </section>
-  <p class="foot"><span id="storeNote"></span><br><span id="installTxt"></span><br><button class="link" onclick="openSheet('sh-reset')">Réinitialiser les données de démo</button></p>
+  <p class="foot"><span id="storeNote"></span><br><span id="installTxt"></span><br><button class="link" onclick="openSheet('sh-data')">Paramètres &amp; données</button></p>
 </div>
 
 <div class="bar"><button onclick="openDoc()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span id="barLbl">Fin de mois · Remboursement employé</span></button></div>
@@ -231,25 +231,43 @@ body.past .acts,body.past .row .del{display:none}
   <div class="lbl">Entreprise</div>
   <input id="pfCompany" class="big" placeholder="Entreprise" autocomplete="organization" oninput="RP.pf()">
   <p class="note">Repris automatiquement dans l’en-tête de la note de frais. Enregistré sur cet appareil.</p>
+  <div class="lbl">Ville de départ par défaut (facultatif)</div>
+  <input id="pfHome" class="big" placeholder="Ex. Lyon" autocomplete="address-level2" oninput="RP.pf()">
+  <p class="note">Utilisée comme départ quand vous saisissez seulement une destination (« → Grenoble 110 km »).</p>
   <div id="cvBlock">
   <div class="lbl">Puissance fiscale</div>
   <div class="chips" id="cvChips"></div>
   <p class="note" id="cvNote"></p>
-  <p class="note">Taux de démonstration (barème kilométrique voiture, 1<sup>re</sup> tranche ≤ 5 000 km/an). À vérifier avec le barème en vigueur dans votre entreprise.</p>
+  <p class="note">Taux indicatif (barème kilométrique voiture, 1<sup>re</sup> tranche ≤ 5 000 km/an). À vérifier avec le barème en vigueur dans votre entreprise.</p>
   </div>
   <p class="note" id="socNote" hidden>Aucun calcul d’indemnités : RollPay compte vos km Pro et Perso, garde le compteur à jour et totalise les frais annexes Pro à rembourser.</p>
 </div>
 
-<!-- Réinitialiser -->
-<div class="sheet" id="sh-reset" role="dialog" aria-label="Réinitialiser">
+<!-- Bienvenue -->
+<div class="sheet" id="sh-welcome" role="dialog" aria-label="Bienvenue">
   <div class="grab"></div>
-  <h3>Réinitialiser <button onclick="closeSheets()">Fermer</button></h3>
-  <p class="t">Utile avant une démonstration. Cette action est définitive pour cet appareil.</p>
-  <button class="cta" onclick="RP.reset('demo')">Remettre les exemples de démo</button>
-  <button class="danger" onclick="RP.reset('wipe')">Tout effacer (profil et historique)</button>
+  <h3>Bienvenue sur RollPay</h3>
+  <p class="t">Suivez vos kilomètres, péages et stationnements, puis générez votre note de frais en un tap. Choisissez votre mode :</p>
+  <div class="seg vt">
+    <button onclick="RP.start('perso')">Véhicule personnel<small>(Indemnités kilométriques – IK)</small></button>
+    <button onclick="RP.start('societe')">Véhicule société<small>(Suivi Pro / Perso)</small></button>
+  </div>
+  <div class="lbl">Ville de départ habituelle (facultatif)</div>
+  <input id="wcHome" class="big" placeholder="Ex. Lyon" autocomplete="address-level2">
+  <p class="note">Vos données restent sur cet appareil. Tout est modifiable ensuite dans « Mon véhicule ».</p>
 </div>
 
-<!-- Trajet -->
+<!-- Paramètres & données -->
+<div class="sheet" id="sh-data" role="dialog" aria-label="Paramètres et données">
+  <div class="grab"></div>
+  <h3>Paramètres &amp; données <button onclick="closeSheets()">Fermer</button></h3>
+  <p class="t">Vos données sont enregistrées uniquement sur cet appareil. Exportez une sauvegarde pour ne rien perdre en changeant de téléphone ou de navigateur.</p>
+  <button class="cta" style="margin-top:6px" onclick="RP.exportData()">Exporter une sauvegarde (JSON)</button>
+  <button class="link" onclick="RP.copyData()">Copier la sauvegarde dans le presse-papiers</button>
+  <label class="danger" style="display:flex;align-items:center;justify-content:center;border-color:var(--line);color:var(--text);cursor:pointer">Importer une sauvegarde<input type="file" id="impFile" accept=".json,application/json" hidden></label>
+  <p class="note">L’import remplace les données actuelles.</p>
+  <button class="danger" id="wipeBtn" onclick="RP.wipe()">Effacer toutes mes données</button>
+</div>
 <div class="sheet" id="sh-trip" role="dialog" aria-label="Ajouter un trajet">
   <div class="grab"></div>
   <h3>+ Trajet <button onclick="closeSheets()">Fermer</button></h3>
@@ -263,15 +281,15 @@ body.past .acts,body.past .row .del{display:none}
   </div>
   <div id="paneQuick">
   <div class="inwrap">
-    <input id="tripText" class="big" placeholder="Aller-retour Besançon Dole client" autocomplete="off" oninput="tripInput(this.value)">
+    <input id="tripText" class="big" placeholder="Ex. Aller-retour 35 km client" autocomplete="off" oninput="tripInput(this.value)">
     <button class="mic" id="micBtn" onclick="toggleMic()" aria-label="Dicter le trajet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   </div>
   <p class="hint" id="micMsg" hidden></p>
-  <div class="lbl">Exemples rapides</div>
+  <div class="lbl">Exemples</div>
   <div class="chips">
-    <button onclick="fillTrip('Aller-retour Besançon Pontarlier fournisseur')">A/R Pontarlier</button>
-    <button onclick="fillTrip('Besançon Montbéliard réunion')">Montbéliard</button>
-    <button onclick="fillTrip('Besançon Ornans chantier')">Ornans</button>
+    <button onclick="fillTrip('Aller-retour 35 km client')">A/R 35 km client</button>
+    <button onclick="fillTrip('Lyon → Grenoble 110 km réunion')">Ville A → Ville B</button>
+    <button onclick="fillTrip('12 km livraison')">12 km livraison</button>
   </div>
   <div class="lbl">Ou une distance : km → N km</div>
   <div class="chips">
@@ -330,16 +348,16 @@ body.past .acts,body.past .row .del{display:none}
   <div class="lbl">Justificatif</div>
   <label class="scan" id="scanZone">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M4 12h16"/></svg>
-    <span id="scanTxt">Scanner ou importer le ticket<small>Photo / galerie</small></span>
+    <span id="scanTxt">Joindre une photo du ticket<small>Appareil photo / galerie</small></span>
     <input type="file" id="tkFile" accept="image/*" hidden>
   </label>
-  <button class="link" onclick="fakeScan()">Pas de photo ? Simuler un scan (démo)</button>
+  <p class="note">La photo sert de repère : elle n’est pas conservée dans RollPay. Gardez le ticket original pour votre employeur.</p>
   <div class="row2">
     <div><div class="lbl">Montant (€)</div><input id="tkAmt" class="big" type="number" inputmode="decimal" min="0" step="0.1" placeholder="0,00" oninput="tkChange()"></div>
     <div><div class="lbl">Date</div><input id="tkDate" class="big" type="date" oninput="tkChange()"></div>
   </div>
   <div class="lbl">Lieu</div>
-  <input id="tkLieu" class="big" placeholder="Ex. A36 Dole-Authume" oninput="tkChange()" autocomplete="off">
+  <input id="tkLieu" class="big" placeholder="Ex. Péage A6 / Parking gare" oninput="tkChange()" autocomplete="off">
   <div class="lbl">Statut du justificatif</div>
   <div class="seg" id="tkStatus">
     <button data-s="joint" onclick="setTkStatus('joint')">Joint</button>
@@ -354,12 +372,28 @@ body.past .acts,body.past .row .del{display:none}
 <div class="sheet" id="sh-gas" role="dialog" aria-label="Essence proche">
   <div class="grab"></div>
   <h3>Essence proche <button onclick="closeSheets()">Fermer</button></h3>
-  <div class="seg" id="fuelSeg" style="margin-bottom:12px">
+  <div class="chips" id="fuelSeg" style="margin-bottom:12px">
     <button data-f="gazole" onclick="setFuel('gazole')">Gazole</button>
     <button data-f="e10" onclick="setFuel('e10')">SP95-E10</button>
+    <button data-f="sp95" onclick="setFuel('sp95')">SP95</button>
+    <button data-f="sp98" onclick="setFuel('sp98')">SP98</button>
+    <button data-f="e85" onclick="setFuel('e85')">E85</button>
+    <button data-f="gplc" onclick="setFuel('gplc')">GPLc</button>
   </div>
-  <div id="gasList"></div>
-  <p class="note">Stations, prix et détours simulés pour la démo ; le bouton GPS lance une vraie recherche Maps. Le détour est le nombre de km supplémentaires par rapport à votre trajet.</p>
+  <button class="cta" id="locBtn" style="margin-top:0" onclick="locate()">📍 Stations autour de moi</button>
+  <p class="hint" id="gasMsg" hidden></p>
+  <div id="gasList" style="margin-top:12px"></div>
+  <p class="note" id="gasSrc">Prix officiels (prix-carburants.gouv.fr, données ouvertes), mis à jour toutes les 10 minutes environ. Le détour est une estimation (distance à vol d’oiseau × 1,3, aller-retour) : corrigez-le avec la saisie manuelle si besoin.</p>
+  <div class="lbl">Trouver les stations sur mon trajet</div>
+  <div class="row2">
+    <a class="gps" style="margin-top:0" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&amp;query=station%20essence">Google Maps</a>
+    <a class="gps" style="margin-top:0" target="_blank" rel="noopener" href="https://waze.com/ul?q=station%20essence&amp;navigate=yes">Waze</a>
+  </div>
+  <div class="lbl">+ Ajouter un détour carburant (km)</div>
+  <div class="inwrap">
+    <input id="manKm" class="big" type="text" inputmode="decimal" placeholder="Ex. 3,5" autocomplete="off">
+    <button class="mic" style="width:auto;padding:0 14px;font-weight:700;font-size:14px" onclick="addManualDetour()">Ajouter</button>
+  </div>
 </div>
 
 <!-- Note de frais -->
@@ -418,11 +452,9 @@ html,body{background:#fff!important;height:auto!important;overflow:visible!impor
 "use strict";
 var $=function(s){return document.querySelector(s)};
 var RATES={3:.529,4:.606,5:.636,6:.665,7:.697};
-var HOME="Besançon";
 var NOW=new Date();
 var CY=NOW.getFullYear(),CM=NOW.getMonth(),Y=CY,M=CM;
 var MONTHS=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
-function iso(d){return CY+"-"+String(CM+1).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
 function todayIso(){return NOW.getFullYear()+"-"+String(NOW.getMonth()+1).padStart(2,"0")+"-"+String(NOW.getDate()).padStart(2,"0")}
 function nf(n,d){d=d==null?2:d;return Number(n).toLocaleString("fr-FR",{minimumFractionDigits:d,maximumFractionDigits:d})}
 function eur(n){return nf(n,2)+" €"}
@@ -430,29 +462,19 @@ function kmf(n){return nf(n,Math.abs(n%1)>0.001?1:0)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fdate(s){var p=s.split("-");return p[2]+"/"+p[1]}
 function norm(s){return s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase()}
-var KEY="rollpay.v1",storageOK=true;
+var KEY="rollpay.v1",storageOK=true,FUELS=["gazole","e10","sp95","sp98","e85","gplc"];
 
-function seed(){
-  return [
-    {id:1,kind:"trip",date:iso(2),from:"Besançon",to:"Dole",rt:true,km:104,motif:"Client",os:83742,oe:83846},
-    {id:2,kind:"ticket",type:"peage",date:iso(2),lieu:"A39 Dole-Choisey",amount:5.6,status:"joint"},
-    {id:3,kind:"trip",date:iso(3),from:"Besançon",to:"Belfort",rt:true,km:180,motif:"Réunion",os:83846,oe:84026},
-    {id:4,kind:"ticket",type:"parking",date:iso(3),lieu:"Parking centre Belfort",amount:4.2,status:"verif"},
-    {id:5,kind:"trip",date:iso(5),from:"Besançon",to:"Vesoul",rt:true,km:94,motif:"Chantier",os:84026,oe:84120}
-  ];
-}
-function seedProfile(){return{name:"Camille Martin",company:"Société Exemple"}}
 function load(){
-  var st={cv:5,fuel:"gazole",profile:seedProfile(),items:seed(),odo:84120,odoMotif:"",tab:"quick",vt:"perso"};
+  var st={cv:5,fuel:"gazole",profile:{name:"",company:"",home:""},items:[],odo:null,odoMotif:"",tab:"quick",vt:"perso",ob:false};
   try{
     localStorage.setItem(KEY+".t","1");localStorage.removeItem(KEY+".t");
     var raw=localStorage.getItem(KEY);
     if(raw){
       var o=JSON.parse(raw);
       if(o&&Array.isArray(o.items)&&RATES[o.cv]){
-        st.cv=o.cv;st.fuel=o.fuel==="e10"?"e10":"gazole";
+        st.cv=o.cv;st.ob=true;st.fuel=FUELS.indexOf(o.fuel)>-1?o.fuel:"gazole";
         st.odo=typeof o.odo==="number"?o.odo:null;st.odoMotif=String(o.odoMotif||"");st.tab=o.tab==="odo"?"odo":"quick";st.vt=o.vt==="societe"?"societe":"perso";
-        st.profile={name:String(o.profile&&o.profile.name||""),company:String(o.profile&&o.profile.company||"")};
+        st.profile={name:String(o.profile&&o.profile.name||""),company:String(o.profile&&o.profile.company||""),home:String(o.profile&&o.profile.home||"")};
         st.items=o.items.filter(function(i){return i&&typeof i.date==="string"&&typeof i.id==="number"});
       }
     }
@@ -462,7 +484,7 @@ function load(){
 var S=load();
 var uid=S.items.reduce(function(m,i){return Math.max(m,i.id)},100);
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify({v:1,cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt}))}catch(e){storageOK=false}
+  try{localStorage.setItem(KEY,JSON.stringify({v:1,cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt,ob:S.ob}))}catch(e){storageOK=false}
 }
 function mkey(y,m){return y+"-"+String(m+1).padStart(2,"0")}
 function isPast(){return Y!==CY||M!==CM}
@@ -543,7 +565,7 @@ function ikTxt(i){return(isSoc()||usageOf(i)==="perso")?"":eur(ikOf(i.km))}
 function rowHtml(i){
   var cls,title,sub,v1,v2="";
   if(i.kind==="odo"){cls="trip";title=esc(motifOf(i));sub=fdate(i.date)+" · "+odoRange(i)+uchip(i);v1="+"+kmf(i.km)+" km";v2=ikTxt(i)}
-  else if(i.kind==="trip"){cls="trip";title=(i.to?esc(i.from)+" → "+esc(i.to):esc(i.from||"Trajet pro"))+(i.rt?" · A/R":"");sub=fdate(i.date)+" · "+esc(motifOf(i))+uchip(i);v1=kmf(i.km)+" km";v2=ikTxt(i)}
+  else if(i.kind==="trip"){cls="trip";title=esc(routeOf(i)||(usageOf(i)==="perso"?"Trajet perso":"Trajet pro"))+(i.rt?" · A/R":"");sub=fdate(i.date)+" · "+esc(motifOf(i))+uchip(i);v1=kmf(i.km)+" km";v2=ikTxt(i)}
   else if(i.kind==="detour"){cls="detour";title="Détour essence";sub=fdate(i.date)+" · "+esc(i.station)+uchip(i);v1="+"+kmf(i.km)+" km";v2=ikTxt(i)}
   else{cls=i.type;title=(i.type==="peage"?"Péage":"Stationnement")+(i.lieu?" · "+esc(i.lieu):"");sub=fdate(i.date)+' · <span class="chip '+i.status+'">'+STATUS[i.status]+"</span>"+uchip(i);v1=eur(i.amount)}
   return '<div class="row '+cls+'"><div class="ico">'+ICONS[cls]+'</div><div class="m"><b>'+title+"</b><small>"+sub+'</small></div><div class="v"><b>'+v1+"</b>"+v2+'</div><button class="del" aria-label="Supprimer" onclick="RP.del('+i.id+')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>';
@@ -551,7 +573,8 @@ function rowHtml(i){
 
 /* ---------- sheets / toast ---------- */
 function openSheet(id){$("#back").classList.add("on");document.querySelectorAll(".sheet").forEach(function(s){s.classList.toggle("on",s.id===id)});document.body.style.overflow="hidden"}
-function closeSheets(){$("#back").classList.remove("on");document.querySelectorAll(".sheet").forEach(function(s){s.classList.remove("on")});document.body.style.overflow=""}
+function closeSheets(){if(!S.ob&&$("#sh-welcome").classList.contains("on")){S.ob=true;save()}
+  $("#back").classList.remove("on");document.querySelectorAll(".sheet").forEach(function(s){s.classList.remove("on")});document.body.style.overflow=""}
 var toastT;
 function toast(msg,actLabel,act){
   var el=$("#toast");el.innerHTML="<span>"+esc(msg)+"</span>"+(actLabel?'<button id="toastAct">'+esc(actLabel)+"</button>":"");
@@ -564,13 +587,51 @@ function del(id){
   var it=S.items.splice(idx,1)[0];render();if($("#sh-gas").classList.contains("on"))renderGas();
   toast("Ligne supprimée","Annuler",function(){S.items.push(it);render();if($("#sh-gas").classList.contains("on"))renderGas()});
 }
-function reset(mode){
-  if(mode==="wipe"){S.items=[];S.profile={name:"",company:""};S.odo=null;S.odoMotif=""}
-  else{S.items=seed();S.profile=seedProfile();S.odo=84120;S.odoMotif="";S.vt="perso"}
-  fillProfile();fillVt();closeSheets();goCurrent();toast(mode==="wipe"?"Toutes les données effacées":"Exemples de démo remis en place");
+function fillProfile(){$("#pfName").value=S.profile.name;$("#pfCompany").value=S.profile.company;$("#pfHome").value=S.profile.home||""}
+function pf(){S.profile.name=$("#pfName").value;S.profile.company=$("#pfCompany").value;S.profile.home=$("#pfHome").value.trim();render()}
+function start(mode){
+  S.vt=mode;S.profile.home=$("#wcHome").value.trim();S.ob=true;
+  fillProfile();fillVt();render();
+  if(mode==="perso"){renderCv();openSheet("sh-veh");toast("Choisissez votre puissance fiscale (CV)")}
+  else closeSheets();
 }
-function fillProfile(){$("#pfName").value=S.profile.name;$("#pfCompany").value=S.profile.company}
-function pf(){S.profile.name=$("#pfName").value;S.profile.company=$("#pfCompany").value;render()}
+function snapshot(){return{app:"RollPay",v:1,exported:new Date().toISOString(),cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt}}
+function exportData(){
+  try{
+    var b=new Blob([JSON.stringify(snapshot(),null,2)],{type:"application/json"});
+    var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="rollpay-sauvegarde-"+todayIso()+".json";
+    document.body.appendChild(a);a.click();setTimeout(function(){a.remove();URL.revokeObjectURL(a.href)},1500);
+    toast("Sauvegarde exportée");
+  }catch(e){toast("Export impossible ici : utilisez « Copier »")}
+}
+function copyData(){
+  try{navigator.clipboard.writeText(JSON.stringify(snapshot())).then(function(){toast("Sauvegarde copiée")},function(){toast("Copie impossible ici")})}catch(e){toast("Copie impossible ici")}
+}
+function importData(file){
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var o=JSON.parse(r.result);
+      if(!o||o.app!=="RollPay"||!Array.isArray(o.items)||!RATES[o.cv])throw new Error("format");
+      S.cv=o.cv;S.fuel=FUELS.indexOf(o.fuel)>-1?o.fuel:"gazole";S.vt=o.vt==="societe"?"societe":"perso";
+      S.odo=typeof o.odo==="number"?o.odo:null;S.odoMotif=String(o.odoMotif||"");S.tab=o.tab==="odo"?"odo":"quick";
+      S.profile={name:String(o.profile&&o.profile.name||""),company:String(o.profile&&o.profile.company||""),home:String(o.profile&&o.profile.home||"")};
+      S.items=o.items.filter(function(i){return i&&typeof i.date==="string"&&typeof i.id==="number"});
+      S.ob=true;uid=S.items.reduce(function(m,i){return Math.max(m,i.id)},100);
+      fillProfile();fillVt();renderCv();closeSheets();goCurrent();toast("Sauvegarde importée");
+    }catch(e){toast("Fichier non reconnu")}
+  };
+  r.readAsText(file);
+}
+var wipeT=null;
+function wipe(){
+  var b=$("#wipeBtn");
+  if(!wipeT){b.textContent="Confirmer : tout effacer définitivement";wipeT=setTimeout(function(){wipeT=null;b.textContent="Effacer toutes mes données"},5000);return}
+  clearTimeout(wipeT);wipeT=null;b.textContent="Effacer toutes mes données";
+  S.items=[];S.profile={name:"",company:"",home:""};S.odo=null;S.odoMotif="";S.vt="perso";S.cv=5;S.ob=false;GS.st=null;
+  fillProfile();fillVt();renderCv();closeSheets();goCurrent();save();openSheet("sh-welcome");
+}
+function routeOf(i){if(!i.to)return i.from||"";return(i.from?i.from+" ":"")+"→ "+i.to}
 
 /* ---------- véhicule ---------- */
 function renderCv(){
@@ -585,33 +646,32 @@ function setVt(v){S.vt=v;fillVt();render();renderGas()}
 function setCv(c){S.cv=c;renderCv();render();renderGas()}
 
 /* ---------- trajet ---------- */
-var CITIES=[["besancon",0,"Besançon"],["dole",52,"Dole"],["vesoul",47,"Vesoul"],["belfort",90,"Belfort"],["montbeliard",77,"Montbéliard"],["pontarlier",58,"Pontarlier"],["ornans",26,"Ornans"],["lons",85,"Lons-le-Saunier"],["dijon",93,"Dijon"],["mulhouse",135,"Mulhouse"],["morteau",65,"Morteau"],["baume",30,"Baume-les-Dames"],["salins",40,"Salins-les-Bains"],["lyon",230,"Lyon"],["strasbourg",240,"Strasbourg"]];
-var MOTIFS=[["client","Client"],["reunion","Réunion"],["chantier","Chantier"],["livraison","Livraison"],["formation","Formation"],["rdv","Rendez-vous"],["fournisseur","Fournisseur"],["agence","Agence"],["visite","Visite"],["salon","Salon"]];
+var MOTIF_KEYS=["client","clients","reunion","chantier","livraison","livraisons","formation","rdv","fournisseur","agence","visite","visites","salon","intervention","interventions","mission","patient","patients","depot","tournee"];
 var tp=null,tu="pro";
 function parseTrip(raw){
   var txt=raw.trim();if(!txt)return null;
-  var n=norm(txt),flags=[];
-  var found=[];
-  CITIES.forEach(function(c){var m=new RegExp("\\b"+c[0]).exec(n);if(m)found.push({i:m.index,c:c})});
-  found.sort(function(a,b){return a.i-b.i});
-  var from="",to="",base=null;
-  var km=/(\d+(?:[.,]\d+)?)\s*km/.exec(n)||/km\s*(?:->|→|=|:)?\s*(\d+(?:[.,]\d+)?)/.exec(n)||/^\s*(\d+(?:[.,]\d+)?)\s*$/.exec(n);
-  if(found.length>=2){
-    var a=found[0].c,b=found[1].c;from=a[2];to=b[2];
-    if(a[1]===0)base=b[1];else if(b[1]===0)base=a[1];
-    else{base=Math.abs(a[1]-b[1]);flags.push("Distance entre ces deux villes estimée – à vérifier")}
-  }else if(found.length===1){
-    var c=found[0].c;
-    if(c[1]===0){from=HOME;to="";}else{from=HOME;to=c[2];base=c[1]}
-  }
-  if(km){base=parseFloat(km[1].replace(",","."));}
-  if(base==null){base=20;flags.push("Distance non reconnue : 20 km par défaut – à corriger")}
-  if(!from)from="";
-  var rt=/aller[\s-]*retour|a\/r|\bar\b|\bretour\b/.test(n);
-  var as=/aller[\s-]*simple|a\/s|\bsimple\b/.test(n);
+  var flags=[],rest=txt,base=null,m;
+  m=/(\d+(?:[.,]\d+)?)\s*km\b/i.exec(rest)||/\bkm\s*(?:->|→|=>|:|=)\s*(\d+(?:[.,]\d+)?)/i.exec(rest);
+  if(m){base=parseFloat(m[1].replace(",","."));rest=rest.replace(m[0]," ")}
+  else if((m=/^\s*(\d+(?:[.,]\d+)?)\s*$/.exec(rest))){base=parseFloat(m[1].replace(",","."));rest=""}
+  else if((m=/\s(\d+(?:[.,]\d+)?)\s*$/.exec(rest))){base=parseFloat(m[1].replace(",","."));rest=rest.slice(0,m.index)}
+  var rt=/aller[\s-]*retour|a\/r|\ba\.?r\b|\bretour\b/i.test(rest);
+  var as=/aller[\s-]*simple|a\/s|\bsimple\b/i.test(rest);
+  rest=rest.replace(/aller[\s-]*retour|aller[\s-]*simple|a\/r|a\/s|\ba\.?r\b|\bretour\b|\bsimple\b|\baller\b|\bkm\b/gi," ").replace(/\s+/g," ").trim();
+  var from="",to="",motif="";
+  var r=/^(.*?)\s*(?:->|→|=>|>|\bvers\b)\s*(.*)$/i.exec(rest);
+  if(r){
+    from=r[1].trim();
+    var words=r[2].trim().split(" ").filter(Boolean),cut=-1;
+    for(var k=1;k<words.length;k++){if(MOTIF_KEYS.indexOf(norm(words[k]))>-1){cut=k;break}}
+    if(cut>-1){to=words.slice(0,cut).join(" ");motif=words.slice(cut).join(" ")}else to=words.join(" ");
+    if(!to&&!from){from="";}
+    if(to&&!from)from=S.profile.home||"";
+  }else motif=rest;
+  motif=motif.replace(/^[\s,;:.-]+|[\s,;:.-]+$/g,"").slice(0,30);
+  if(motif)motif=motif.charAt(0).toUpperCase()+motif.slice(1);else motif="Déplacement pro";
+  if(!(base>0)){base=0;flags.push("Indiquez la distance en km (ex. 35 km)")}
   if(!rt&&!as)flags.push("Aller simple supposé – touchez « Aller-retour » pour doubler");
-  var motif="Déplacement pro";
-  for(var k=0;k<MOTIFS.length;k++){if(n.indexOf(MOTIFS[k][0])>-1){motif=MOTIFS[k][1];break}}
   return{from:from,to:to,base:base,rt:rt,motif:motif,flags:flags,txt:txt};
 }
 function tripInput(v){tp=parseTrip(v);renderTrip(true)}
@@ -620,10 +680,9 @@ function renderTrip(skipKmInput){
   var prev=$("#tripPrev");
   if(!tp){prev.hidden=true;$("#tripAdd").disabled=true;return}
   prev.hidden=false;
-  $("#pvRoute").textContent=tp.to?(tp.from+" → "+tp.to):(tp.from||"Trajet pro")+" · "+tp.motif;
-  if(tp.to)$("#pvRoute").textContent+=" · "+tp.motif;
+  var rt0=routeOf(tp);$("#pvRoute").textContent=(rt0?rt0+" · ":"")+tp.motif;
   $("#pvAS").classList.toggle("on",!tp.rt);$("#pvAR").classList.toggle("on",tp.rt);
-  var inp=$("#pvKm");if(document.activeElement!==inp)inp.value=tp.base;
+  var inp=$("#pvKm");if(document.activeElement!==inp)inp.value=tp.base||"";
   sumTrip();
 }
 function sumTrip(){
@@ -690,20 +749,19 @@ function addOdo(){
 function addTrip(){
   if(!tp||!(tp.base>0))return;
   var total=tp.base*(tp.rt?2:1);
-  var it={id:++uid,kind:"trip",date:todayIso(),from:tp.from||"Trajet pro",to:tp.to,rt:tp.rt,km:total,motif:(tu==="perso"&&tp.motif==="Déplacement pro")?"Déplacement perso":tp.motif,usage:tu};
+  var it={id:++uid,kind:"trip",date:todayIso(),from:tp.from,to:tp.to,rt:tp.rt,km:total,motif:(tu==="perso"&&tp.motif==="Déplacement pro")?"Déplacement perso":tp.motif,usage:tu};
   stampOdo(it);S.items.push(it);
   closeSheets();render();toast("+"+kmf(total)+" km"+(tu==="pro"?" Pro":" Perso")+" ajoutés au mois");
 }
 
 /* ---------- ticket ---------- */
 var tk=null;
-var SAMPLES=[{type:"peage",lieu:"A36 Besançon-Belfort",amount:9.4},{type:"parking",lieu:"Parking Granvelle, Besançon",amount:3.8},{type:"peage",lieu:"A39 Lons-le-Saunier",amount:7.1},{type:"parking",lieu:"Parking Gare Dijon",amount:6.5}];
 function newTk(){return{usage:"pro",type:"peage",amount:"",lieu:"",date:todayIso(),status:"manquant",img:null,ocr:false}}
 function openTicket(){tk=newTk();$("#tkFile").value="";fillTk();openSheet("sh-ticket")}
 function fillTk(){
   $("#tkAmt").value=tk.amount;$("#tkLieu").value=tk.lieu;$("#tkDate").value=tk.date;
   $("#scanZone").classList.remove("busy");
-  $("#scanTxt").innerHTML=tk.status==="joint"?'Justificatif ajouté ✓<small>Touchez pour remplacer</small>':'Scanner ou importer le ticket<small>Photo / galerie</small>';
+  $("#scanTxt").innerHTML=tk.status==="joint"?'Justificatif ajouté ✓<small>Touchez pour remplacer</small>':'Joindre une photo du ticket<small>Appareil photo / galerie</small>';
   var old=$("#scanZone").querySelector("img");if(old)old.remove();
   if(tk.img){var im=document.createElement("img");im.src=tk.img;im.alt="Aperçu du ticket";$("#scanZone").appendChild(im)}
   paintTk();
@@ -714,7 +772,6 @@ function paintTk(){
   $("#tkPeage").classList.toggle("on",tk.type==="peage");$("#tkParking").classList.toggle("on",tk.type==="parking");
   document.querySelectorAll("#tkStatus button").forEach(function(b){b.classList.toggle("on",b.dataset.s===tk.status)});
   var f=[];
-  if(tk.ocr)f.push("Montant lu automatiquement – vérifiez-le avant d’ajouter");
   if(tk.status!=="joint")f.push("Sans justificatif joint, le remboursement peut être refusé");
   $("#tkFlags").innerHTML=f.map(function(x){return"<li>"+esc(x)+"</li>"}).join("");
   $("#tkAdd").disabled=!(parseFloat(tk.amount)>0);
@@ -722,16 +779,8 @@ function paintTk(){
 function tkChange(){tk.amount=$("#tkAmt").value;tk.lieu=$("#tkLieu").value;tk.date=$("#tkDate").value||todayIso();tk.ocr=false;paintTk()}
 function setTkType(t){tk.type=t;paintTk()}
 function setTkStatus(s){tk.status=s;fillTkStatusOnly()}
-function fillTkStatusOnly(){$("#scanTxt").innerHTML=tk.status==="joint"?'Justificatif ajouté ✓<small>Touchez pour remplacer</small>':'Scanner ou importer le ticket<small>Photo / galerie</small>';paintTk()}
-function runOcr(img){
-  $("#scanZone").classList.add("busy");$("#scanTxt").innerHTML="Lecture du ticket…<small>Simulation OCR</small>";
-  setTimeout(function(){
-    var s=SAMPLES[Math.floor(Math.random()*SAMPLES.length)];
-    tk.type=s.type;tk.amount=String(s.amount);tk.lieu=s.lieu;tk.date=todayIso();tk.status="joint";tk.img=img||null;tk.ocr=true;
-    fillTk();
-  },900);
-}
-function fakeScan(){runOcr(null)}
+function fillTkStatusOnly(){$("#scanTxt").innerHTML=tk.status==="joint"?'Justificatif ajouté ✓<small>Touchez pour remplacer</small>':'Joindre une photo du ticket<small>Appareil photo / galerie</small>';paintTk()}
+function attachPhoto(img){tk.img=img||null;tk.status="joint";fillTk()}
 function addTicket(){
   var a=parseFloat(String(tk.amount).replace(",","."));if(!(a>0))return;
   S.items.push({id:++uid,kind:"ticket",type:tk.type,date:tk.date||todayIso(),lieu:tk.lieu.trim(),amount:Math.round(a*100)/100,status:tk.status,usage:tk.usage});
@@ -739,29 +788,76 @@ function addTicket(){
 }
 
 /* ---------- essence ---------- */
-var STATIONS=[
-  {id:"valentin",city:"Besançon",name:"Carrefour Market Valentin",addr:"Rue de Vesoul · 0,6 km",detour:0.8,gazole:1.659,e10:1.719,open:"Ouvert 24h/24"},
-  {id:"chemaudin",city:"Chemaudin-et-Vaux",name:"TotalEnergies Chemaudin",addr:"RN 57 · 1,9 km",detour:2.4,gazole:1.689,e10:1.742,open:"Ouvert jusqu’à 21 h"},
-  {id:"micropolis",city:"Besançon",name:"Avia Micropolis",addr:"Av. de l’Observatoire · 3,2 km",detour:4.1,gazole:1.619,e10:1.679,open:"Ouvert 24h/24"}
-];
+var GS={st:null,busy:false,radius:0};
+var API="https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records";
+function hav(a,b,c,d){var p=Math.PI/180,x=(c-a)*p,y=(d-b)*p,h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*p)*Math.cos(c*p)*Math.sin(y/2)*Math.sin(y/2);return 12742*Math.asin(Math.sqrt(h))}
+function gasMsg(t){var el=$("#gasMsg");el.textContent=t||"";el.hidden=!t}
+function locate(){
+  if(!navigator.geolocation){gasMsg("Géolocalisation indisponible sur cet appareil : utilisez Google Maps ou Waze ci-dessous.");return}
+  GS.busy=true;gasMsg("");$("#locBtn").disabled=true;$("#locBtn").textContent="Recherche en cours…";
+  navigator.geolocation.getCurrentPosition(function(pos){loadStations(pos.coords.latitude,pos.coords.longitude,[5,15,40],0)},function(e){
+    GS.busy=false;paintLoc();
+    gasMsg(e&&e.code===1?"Localisation refusée. Autorisez-la dans les réglages du navigateur, ou utilisez Google Maps / Waze ci-dessous.":"Position introuvable. Réessayez, ou utilisez Google Maps / Waze ci-dessous.");
+  },{enableHighAccuracy:false,timeout:12000,maximumAge:120000});
+}
+function paintLoc(){var b=$("#locBtn");b.disabled=GS.busy;b.textContent=GS.busy?"Recherche en cours…":(GS.st?"📍 Actualiser autour de moi":"📍 Stations autour de moi")}
+function numOrNull(v){var n=parseFloat(v);return isFinite(n)?n:null}
+function loadStations(lat,lon,radii,i){
+  var km=radii[i],ctl=window.AbortController?new AbortController():null,tm=setTimeout(function(){if(ctl)ctl.abort()},14000);
+  var url=API+"?limit=100&where="+encodeURIComponent("within_distance(geom, geom'POINT("+lon+" "+lat+")', "+km+"km)");
+  fetch(url,ctl?{signal:ctl.signal}:{}).then(function(r){if(!r.ok)throw new Error("http "+r.status);return r.json()}).then(function(j){
+    clearTimeout(tm);
+    var list=[];
+    (j.results||[]).forEach(function(r){
+      var g=r.geom||{},la=numOrNull(g.lat),lo=numOrNull(g.lon);
+      if(la==null||lo==null){la=numOrNull(r.latitude);lo=numOrNull(r.longitude);if(la!=null&&Math.abs(la)>90){la/=100000;lo/=100000}}
+      if(la==null||lo==null)return;
+      var o={id:String(r.id),lat:la,lon:lo,adresse:r.adresse||"",ville:r.ville||"",cp:r.cp||"",dist:hav(lat,lon,la,lo),p:{},m:{}};
+      FUELS.forEach(function(f){var v=numOrNull(r[f+"_prix"]);if(v!=null){o.p[f]=v;o.m[f]=r[f+"_maj"]||""}});
+      list.push(o);
+    });
+    if(list.length<3&&i<radii.length-1)return loadStations(lat,lon,radii,i+1);
+    GS.st=list;GS.radius=km;GS.busy=false;paintLoc();renderGas();
+    if(!list.length)gasMsg("Aucune station trouvée dans un rayon de "+km+" km.");
+  }).catch(function(){
+    clearTimeout(tm);GS.busy=false;paintLoc();
+    gasMsg("Impossible de joindre le service des prix (réseau ou service indisponible). Utilisez Google Maps / Waze ci-dessous.");
+  });
+}
+function ago(d){if(!d)return"";var t=Date.parse(d);if(!isFinite(t))return"";var h=Math.round((Date.now()-t)/3600000);return h<1?"mis à jour il y a moins d’1 h":h<48?"mis à jour il y a "+h+" h":"mis à jour il y a "+Math.round(h/24)+" j"}
+function detourOf(s){return Math.max(0.2,Math.round(2*s.dist*1.3*10)/10)}
 function renderGas(){
   document.querySelectorAll("#fuelSeg button").forEach(function(b){b.classList.toggle("on",b.dataset.f===S.fuel)});
-  var minP=Math.min.apply(null,STATIONS.map(function(s){return s[S.fuel]}));
-  var minD=Math.min.apply(null,STATIONS.map(function(s){return s.detour}));
-  $("#gasList").innerHTML=STATIONS.map(function(s){
-    var added=cur().some(function(i){return i.kind==="detour"&&i.sid===s.id});
-    var tags=(s.detour===minD?'<span class="tag">Plus proche</span>':"")+(s[S.fuel]===minP?'<span class="tag p">Moins chère</span>':"");
-    return '<div class="st"><div class="h"><div><b>'+esc(s.name)+"</b><small>"+esc(s.addr)+" · "+esc(s.open)+"</small><div style=\"margin-top:6px\">"+tags+'</div></div><div class="price">'+nf(s[S.fuel],3)+' €<small>par litre</small></div></div>'+
-      '<div class="det"><div class="d">+'+nf(s.detour,1)+' km<small>détour'+(isSoc()?"":" · coût IK "+eur(ikOf(s.detour)))+'</small></div>'+
-      '<button class="add'+(added?" done":"")+'" '+(added?"disabled":"")+' onclick="RP.addDetour(\''+s.id+'\')">'+(added?"✓ Ajouté au compteur":"Ajouter ce détour au compteur du mois")+'</button></div><a class="gps" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination='+encodeURIComponent(s.name+", "+s.city)+'"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8z"/></svg>Ouvrir dans GPS / Maps</a></div>';
+  paintLoc();
+  var f=S.fuel,el=$("#gasList");
+  if(!GS.st){el.innerHTML="";return}
+  var list=GS.st.filter(function(s){return s.p[f]!=null}).sort(function(a,b){return a.dist-b.dist}).slice(0,10);
+  if(!list.length){el.innerHTML='<div class="empty">Aucune station avec ce carburant dans un rayon de '+GS.radius+' km.</div>';return}
+  var minP=Math.min.apply(null,list.map(function(s){return s.p[f]})),minD=list[0].dist;
+  el.innerHTML=list.map(function(s){
+    var det=detourOf(s),added=cur().some(function(i){return i.kind==="detour"&&i.sid===s.id});
+    var tags=(s.dist===minD?'<span class="tag">Plus proche</span>':"")+(s.p[f]===minP?'<span class="tag p">Moins chère</span>':"");
+    var ll=s.lat+","+s.lon;
+    return '<div class="st"><div class="h"><div><b>'+esc(s.adresse||"Station")+"</b><small>"+esc((s.cp+" "+s.ville).trim())+" · à "+nf(s.dist,1)+" km</small><small>"+esc(ago(s.m[f]))+'</small><div style="margin-top:6px">'+tags+'</div></div><div class="price">'+nf(s.p[f],3)+' €<small>par litre</small></div></div>'+
+      '<div class="det"><div class="d">≈ +'+nf(det,1)+' km<small>détour estimé A/R'+(isSoc()?"":" · coût IK "+eur(ikOf(det)))+'</small></div>'+
+      '<button class="add'+(added?" done":"")+'" '+(added?"disabled":"")+' onclick="RP.addDetour(\''+esc(s.id)+'\')">'+(added?"✓ Ajouté au compteur":"Ajouter ce détour au compteur du mois")+'</button></div>'+
+      '<div class="row2"><a class="gps" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;travelmode=driving&amp;destination='+ll+'">Maps</a><a class="gps" target="_blank" rel="noopener" href="https://waze.com/ul?ll='+ll+'&amp;navigate=yes">Waze</a></div></div>';
   }).join("");
 }
-function setFuel(f){S.fuel=f;renderGas()}
-function openGas(){renderGas();openSheet("sh-gas")}
+function setFuel(f){S.fuel=f;save();renderGas()}
+function openGas(){gasMsg("");renderGas();openSheet("sh-gas")}
+function addManualDetour(){
+  var el=$("#manKm"),v=parseFloat(String(el.value).replace(",","."));
+  if(!(v>0)){toast("Saisissez un nombre de km");return}
+  var dt={id:++uid,kind:"detour",date:todayIso(),station:"Détour carburant (saisie)",sid:"",km:Math.round(v*10)/10,usage:"pro"};stampOdo(dt);S.items.push(dt);
+  el.value="";render();renderGas();toast("+"+nf(dt.km,1)+" km de détour ajoutés");
+}
+
 function addDetour(id){
-  var s=STATIONS.filter(function(x){return x.id===id})[0];
-  var dt={id:++uid,kind:"detour",date:todayIso(),station:s.name,sid:s.id,km:s.detour,usage:"pro"};stampOdo(dt);S.items.push(dt);
-  render();renderGas();toast("+"+nf(s.detour,1)+" km de détour ajoutés");
+  var s=(GS.st||[]).filter(function(x){return x.id===id})[0];if(!s)return;
+  var km=detourOf(s);
+  var dt={id:++uid,kind:"detour",date:todayIso(),station:((s.adresse||"Station")+(s.ville?", "+s.ville:"")),sid:s.id,km:km,usage:"pro"};stampOdo(dt);S.items.push(dt);
+  render();renderGas();toast("+"+nf(km,1)+" km de détour ajoutés");
 }
 
 /* ---------- note de frais ---------- */
@@ -778,11 +874,11 @@ function odoStartOf(i){return i.kind==="odo"?i.start:(typeof i.os==="number"?i.o
 function odoEndOf(i){return i.kind==="odo"?i.end:(typeof i.oe==="number"?i.oe:null)}
 function odoSpan(d){var a=d.allTrips,s=null,e=null,k,v;for(k=0;k<a.length;k++){v=odoStartOf(a[k]);if(v!=null){s=v;break}}for(k=a.length-1;k>=0;k--){v=odoEndOf(a[k]);if(v!=null){e=v;break}}return{s:s,e:e}}
 function pctOf(a,b){var n=a+b;return n?Math.round(a/n*100)+" %":"—"}
-function tripLbl(i){return i.kind==="odo"?(i.motif||"Tournée"):i.kind==="detour"?"Détour "+i.station:(i.to?i.from+" → "+i.to:i.from)+(i.rt?" (A/R)":"")+(i.motif?" ["+i.motif+"]":"")}
+function tripLbl(i){return i.kind==="odo"?(i.motif||"Tournée"):i.kind==="detour"?"Détour "+i.station:routeOf(i)+(i.rt?" (A/R)":"")+(i.motif?" ["+i.motif+"]":"")}
 function openDocSoc(){
   var d=docData(),t=d.t,sp=odoSpan(d),pro=t.km,perso=d.persoKm,tot=pro+perso,m2=String(M+1).padStart(2,"0");
   var tr=d.trips.map(function(i){
-    var l=i.kind==="odo"?esc(i.motif||"Tournée"):i.kind==="detour"?"Détour station : "+esc(i.station):(i.to?esc(i.from)+" → "+esc(i.to):esc(i.from))+(i.rt?" (A/R)":"");
+    var l=i.kind==="odo"?esc(i.motif||"Tournée"):i.kind==="detour"?"Détour station : "+esc(i.station):esc(routeOf(i))+(i.rt?" (A/R)":"");
     var sub=i.kind==="trip"?esc(i.motif):i.kind==="detour"?"Carburant":"Relevé du compteur";
     var a=odoStartOf(i),b=odoEndOf(i);
     return"<tr><td>"+fdate(i.date)+"</td><td>"+l+'<br><span style="color:#5b6878">'+sub+"</span></td><td>"+(a!=null&&b!=null?nf(a,0)+" → "+nf(b,0):"—")+'</td><td class="r">'+kmf(i.km)+" km</td></tr>";
@@ -816,7 +912,7 @@ function openDoc(){
   if(isSoc()){openDocSoc();return}
   var d=docData(),t=d.t;
   var tr=d.trips.map(function(i){
-    var l=i.kind==="odo"?esc(i.motif||"Tournée")+" · compteur "+odoRange(i):i.kind==="detour"?"Détour station : "+esc(i.station):(i.to?esc(i.from)+" → "+esc(i.to):esc(i.from))+(i.rt?" (A/R)":"");
+    var l=i.kind==="odo"?esc(i.motif||"Tournée")+" · compteur "+odoRange(i):i.kind==="detour"?"Détour station : "+esc(i.station):esc(routeOf(i))+(i.rt?" (A/R)":"");
     return"<tr><td>"+fdate(i.date)+"</td><td>"+l+"<br><span style=\"color:#5b6878\">"+(i.kind==="detour"?"Carburant":i.kind==="odo"?"Relevé du compteur":esc(i.motif))+'</span></td><td class="r">'+kmf(i.km)+' km</td><td class="r">'+eur(ikOf(i.km))+"</td></tr>";
   }).join("")||'<tr><td colspan="4" style="color:#5b6878">Aucun trajet</td></tr>';
   var tx=d.tix.map(function(i){
@@ -837,7 +933,7 @@ function copyDoc(){
   if(isSoc()){copySoc();return}
   var d=docData(),t=d.t,L=[];
   L.push("NOTE DE FRAIS – "+MONTHS[M]+" "+Y,(S.profile.company||"")+(S.profile.name?" · "+S.profile.name:""),"Véhicule : "+S.cv+" CV · "+nf(rate(),3)+" €/km","","TRAJETS");
-  d.trips.forEach(function(i){L.push(fdate(i.date)+"  "+(i.kind==="odo"?(i.motif||"Tournée")+" · compteur "+odoRange(i):i.kind==="detour"?"Détour "+i.station:(i.to?i.from+" → "+i.to:i.from)+(i.rt?" (A/R)":"")+(i.kind==="odo"?"":" ["+i.motif+"]"))+"  "+kmf(i.km)+" km  "+eur(ikOf(i.km)))});
+  d.trips.forEach(function(i){L.push(fdate(i.date)+"  "+(i.kind==="odo"?(i.motif||"Tournée")+" · compteur "+odoRange(i):i.kind==="detour"?"Détour "+i.station:routeOf(i)+(i.rt?" (A/R)":"")+(i.kind==="odo"?"":" ["+i.motif+"]"))+"  "+kmf(i.km)+" km  "+eur(ikOf(i.km)))});
   L.push("Total : "+kmf(t.km)+" km · "+eur(t.ik),"","PÉAGES / STATIONNEMENT");
   d.tix.forEach(function(i){L.push(fdate(i.date)+"  "+(i.type==="peage"?"Péage":"Stationnement")+" "+(i.lieu||"")+"  "+eur(i.amount)+"  ["+STATUS[i.status]+"]")});
   L.push("Total : "+eur(t.ann),"","TOTAL À REMBOURSER : "+eur(t.tot));
@@ -870,12 +966,12 @@ function toggleMic(){
 $("#tkFile").addEventListener("change",function(e){
   var f=e.target.files&&e.target.files[0];if(!f)return;
   var url=null;try{url=URL.createObjectURL(f)}catch(x){}
-  runOcr(url);
+  attachPhoto(url);
 });
-window.monthStep=monthStep;window.goCurrent=goCurrent;window.RP={setVt:setVt,del:del,setCv:setCv,addDetour:addDetour,pf:pf,reset:reset};
+window.monthStep=monthStep;window.goCurrent=goCurrent;window.locate=locate;window.addManualDetour=addManualDetour;window.RP={start:start,exportData:exportData,copyData:copyData,wipe:wipe,setVt:setVt,del:del,setCv:setCv,addDetour:addDetour,pf:pf};
 window.openSheet=openSheet;window.closeSheets=closeSheets;window.openTrip=openTrip;window.setTripTab=setTripTab;window.odChange=odChange;window.odFmt=odFmt;window.odMotif=odMotif;window.odMotifTyped=odMotifTyped;window.addOdo=addOdo;window.openTicket=openTicket;window.openGas=openGas;
 window.tripInput=tripInput;window.fillTrip=fillTrip;window.setRt=setRt;window.stepKm=stepKm;window.kmTyped=kmTyped;window.addTrip=addTrip;
-window.setUsage=setUsage;window.setTkUsage=setTkUsage;window.setTkType=setTkType;window.setTkStatus=setTkStatus;window.fakeScan=fakeScan;window.tkChange=tkChange;window.addTicket=addTicket;
+window.setUsage=setUsage;window.setTkUsage=setTkUsage;window.setTkType=setTkType;window.setTkStatus=setTkStatus;window.tkChange=tkChange;window.addTicket=addTicket;
 window.setFuel=setFuel;window.openDoc=openDoc;window.closeDoc=closeDoc;window.copyDoc=copyDoc;window.printDoc=printDoc;window.toggleMic=toggleMic;
 var deferred=null;
 var inFrame=(function(){try{return window.self!==window.top}catch(e){return true}})();
@@ -915,6 +1011,8 @@ function setupPwa(){
 setupPwa();paintInstall();
 if(!SR)$("#micBtn").classList.add("off");
 fillProfile();fillVt();renderCv();render();
+$("#impFile").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0];if(f)importData(f);e.target.value=""});
+if(!S.ob)openSheet("sh-welcome");
 })();
 </script>
 </body>
