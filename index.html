@@ -262,11 +262,16 @@ body.past .acts,body.past .row .del{display:none}
   <div class="lbl">Puissance fiscale</div>
   <div class="chips" id="cvChips"></div>
   <p class="note" id="cvNote"></p>
+  <div class="lbl">Mon employeur impose un taux ? (€ par km, facultatif)</div>
+  <input id="rcIn" class="big" type="text" inputmode="decimal" placeholder="Ex. 0,45" autocomplete="off" oninput="RP.setRc(this.value)">
+  <p class="note" id="rcNote"></p>
+  <div id="offBar">
   <label class="chk"><input type="checkbox" id="evChk" onchange="RP.setEv(this.checked)"><span>Voiture 100 % électrique (barème majoré de 20 %)</span></label>
   <div class="lbl">Km Pro déjà parcourus cette année, avant RollPay (facultatif)</div>
   <input id="kmPre" class="big" type="text" inputmode="numeric" placeholder="0" autocomplete="off" oninput="RP.setPre(this.value)">
   <p class="note" id="cumNote"></p>
-  <p class="note">Barème kilométrique 2026 voiture, appliqué sur le cumul annuel de km Pro : 3 tranches (jusqu’à 5 000 km, de 5 001 à 20 000 km, au-delà). À vérifier avec le barème en vigueur dans votre entreprise.</p>
+  <p class="note" id="bareNote">Barème kilométrique 2026 voiture, appliqué sur le cumul annuel de km Pro : 3 tranches (jusqu’à 5 000 km, de 5 001 à 20 000 km, au-delà). À vérifier avec le barème en vigueur dans votre entreprise.</p>
+  </div>
   </div>
   <p class="note" id="socNote" hidden>Aucun calcul d’indemnités : RollPay compte vos km Pro et Perso, garde le compteur à jour et totalise les frais annexes Pro à rembourser.</p>
 </div>
@@ -507,7 +512,7 @@ function norm(s){return s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase()}
 var KEY="rollpay.v1",storageOK=true,FUELS=["gazole","e10","sp95","sp98","e85","gplc"];
 
 function load(){
-  var st={cv:5,fuel:"gazole",profile:{name:"",company:"",home:""},items:[],odo:null,odoMotif:"",tab:"quick",vt:"perso",ikMix:false,nudgeDay:"",ev:false,kmPre:0,kmPreY:0,exp:{},ob:false};
+  var st={cv:5,fuel:"gazole",profile:{name:"",company:"",home:""},items:[],odo:null,odoMotif:"",tab:"quick",vt:"perso",ikMix:false,rc:0,nudgeDay:"",ev:false,kmPre:0,kmPreY:0,exp:{},ob:false};
   try{
     localStorage.setItem(KEY+".t","1");localStorage.removeItem(KEY+".t");
     var raw=localStorage.getItem(KEY);
@@ -515,7 +520,7 @@ function load(){
       var o=JSON.parse(raw);
       if(o&&Array.isArray(o.items)&&RATES[o.cv]){
         st.cv=o.cv;st.ob=true;st.fuel=FUELS.indexOf(o.fuel)>-1?o.fuel:"gazole";
-        st.odo=typeof o.odo==="number"?o.odo:null;st.odoMotif=String(o.odoMotif||"");st.tab=o.tab==="odo"?"odo":"quick";st.vt=o.vt==="societe"?"societe":"perso";st.ikMix=o.ikMix===true;st.ev=o.ev===true;st.nudgeDay=String(o.nudgeDay||"");st.kmPre=typeof o.kmPre==="number"&&o.kmPre>=0?o.kmPre:0;st.kmPreY=typeof o.kmPreY==="number"?o.kmPreY:0;st.exp=(o.exp&&typeof o.exp==="object"&&!Array.isArray(o.exp))?o.exp:{};
+        st.odo=typeof o.odo==="number"?o.odo:null;st.odoMotif=String(o.odoMotif||"");st.tab=o.tab==="odo"?"odo":"quick";st.vt=o.vt==="societe"?"societe":"perso";st.ikMix=o.ikMix===true;st.ev=o.ev===true;st.rc=typeof o.rc==="number"&&o.rc>0&&o.rc<=5?o.rc:0;st.nudgeDay=String(o.nudgeDay||"");st.kmPre=typeof o.kmPre==="number"&&o.kmPre>=0?o.kmPre:0;st.kmPreY=typeof o.kmPreY==="number"?o.kmPreY:0;st.exp=(o.exp&&typeof o.exp==="object"&&!Array.isArray(o.exp))?o.exp:{};
         st.profile={name:String(o.profile&&o.profile.name||""),company:String(o.profile&&o.profile.company||""),home:String(o.profile&&o.profile.home||"")};
         st.items=o.items.filter(function(i){return i&&typeof i.date==="string"&&typeof i.id==="number"});
       }
@@ -526,7 +531,7 @@ function load(){
 var S=load();
 var uid=S.items.reduce(function(m,i){return Math.max(m,i.id)},100);
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify({v:1,cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt,ikMix:S.ikMix,nudgeDay:S.nudgeDay,ev:S.ev,kmPre:S.kmPre,kmPreY:S.kmPreY,exp:S.exp,ob:S.ob}))}catch(e){storageOK=false}
+  try{localStorage.setItem(KEY,JSON.stringify({v:1,cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt,ikMix:S.ikMix,rc:S.rc,nudgeDay:S.nudgeDay,ev:S.ev,kmPre:S.kmPre,kmPreY:S.kmPreY,exp:S.exp,ob:S.ob}))}catch(e){storageOK=false}
 }
 function mkey(y,m){return y+"-"+String(m+1).padStart(2,"0")}
 function isPast(){return Y!==CY||M!==CM}
@@ -538,10 +543,11 @@ var BAR_YEAR=2026;
 var BAR={t:{3:[.529,.316,1065,.370],4:[.606,.340,1330,.407],5:[.636,.357,1395,.427],6:[.665,.374,1457,.447],7:[.697,.394,1515,.470]},
  e:{3:[.635,.379,1278,.444],4:[.727,.408,1596,.488],5:[.763,.428,1674,.512],6:[.798,.449,1748,.536],7:[.836,.473,1818,.564]}};
 function bar(){return(S.ev?BAR.e:BAR.t)[S.cv]}
-function rate(){return bar()[0]}
-function fcum(D){var b=bar();return D<=5000?D*b[0]:D<=20000?D*b[1]+b[2]:D*b[3]}
-function tierOf(D){return D<=5000?1:D<=20000?2:3}
-function tierRate(D){var b=bar(),t=tierOf(D);return t===1?b[0]:t===2?b[1]:b[3]}
+function rc(){return S.rc>0?S.rc:0}
+function rate(){return rc()||bar()[0]}
+function fcum(D){if(rc())return D*rc();var b=bar();return D<=5000?D*b[0]:D<=20000?D*b[1]+b[2]:D*b[3]}
+function tierOf(D){if(rc())return 1;return D<=5000?1:D<=20000?2:3}
+function tierRate(D){if(rc())return rc();var b=bar(),t=tierOf(D);return t===1?b[0]:t===2?b[1]:b[3]}
 function r2(x){return Math.round(x*100)/100}
 function proKm(i){return(i.kind!=="ticket"&&usageOf(i)!=="perso")?i.km:0}
 function preKm(y){return S.kmPreY===y?(S.kmPre||0):0}
@@ -554,8 +560,8 @@ function ikMap(){
 function ikRow(i){if(proKm(i)<=0)return 0;if(!IKM)IKM=ikMap();return IKM[i.id]||0}
 function cumThrough(y,mo){var c=preKm(y);S.items.forEach(function(i){if(+i.date.slice(0,4)===y&&+i.date.slice(5,7)-1<=mo)c+=proKm(i)});return c}
 function cumNow(){return cumThrough(CY,CM)}
-function barLbl(){return BAR_YEAR+(S.ev?" électrique (+20 %)":" thermique / hybride")+" · cumul annuel"}
-function cumNote(){var c=cumThrough(Y,M),t=tierOf(c);return"Cumul km Pro "+Y+" au "+new Date(Y,M+1,0).getDate()+"/"+String(M+1).padStart(2,"0")+" : "+nf(c,0)+" km · tranche "+t+" ("+nf(tierRate(c),3)+" €/km). IK calculées sur le barème kilométrique annuel cumulé."}
+function barLbl(){if(rc())return"taux fixé par l’employeur : "+nf(rc(),3)+" €/km";return BAR_YEAR+(S.ev?" électrique (+20 %)":" thermique / hybride")+" · cumul annuel"}
+function cumNote(){if(rc())return"IK calculées au taux fixé par l’employeur ("+nf(rc(),3)+" €/km) sur les km Pro.";var c=cumThrough(Y,M),t=tierOf(c);return"Cumul km Pro "+Y+" au "+new Date(Y,M+1,0).getDate()+"/"+String(M+1).padStart(2,"0")+" : "+nf(c,0)+" km · tranche "+t+" ("+nf(tierRate(c),3)+" €/km). IK calculées sur le barème kilométrique annuel cumulé."}
 function isSoc(){return S.vt==="societe"}
 function showIk(){return !isSoc()||S.ikMix}
 function usageOf(i){return i.usage==="perso"?"perso":"pro"}
@@ -600,7 +606,7 @@ function render(){
   document.body.classList.toggle("past",isPast());$("#pastBar").hidden=!isPast();
   var soc=isSoc(),mix=soc&&!!S.ikMix;document.body.classList.toggle("soc",soc);document.body.classList.toggle("ikmix",mix);
   $("#vehCv").textContent=soc?(mix?"Mixte · "+(S.cv===7?"7 CV et +":S.cv+" CV"):"Véhicule mixte"):(S.cv===7?"7 CV et +":S.cv+" CV");
-  var cn=cumThrough(Y,M);$("#rateLbl").textContent=soc?(mix?"Taux IK Pro · tr. "+tierOf(cn):"Compteur"):"Taux IK · tranche "+tierOf(cn);
+  var cn=cumThrough(Y,M);$("#rateLbl").textContent=soc?(mix?(rc()?"Taux employeur":"Taux IK Pro · tr. "+tierOf(cn)):"Compteur"):(rc()?"Taux employeur":"Taux IK · tranche "+tierOf(cn));
   $("#heroLbl").textContent=soc?"Km Pro du mois":"Cumul du mois";
   $("#l1").textContent=soc?"Km Perso du mois":"IK estimées";
   $("#l2").textContent=soc?"Frais annexes à rembourser":"Frais annexes";
@@ -709,7 +715,7 @@ function start(mode){
   if(mode==="perso"){renderCv();openSheet("sh-veh");toast("Choisissez votre puissance fiscale (CV)")}
   else closeSheets();
 }
-function snapshot(){return{app:"RollPay",v:1,exported:new Date().toISOString(),cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt,ikMix:S.ikMix,ev:S.ev,kmPre:S.kmPre,kmPreY:S.kmPreY}}
+function snapshot(){return{app:"RollPay",v:1,exported:new Date().toISOString(),cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt,ikMix:S.ikMix,rc:S.rc,ev:S.ev,kmPre:S.kmPre,kmPreY:S.kmPreY}}
 function exportData(){
   try{
     var b=new Blob([JSON.stringify(snapshot(),null,2)],{type:"application/json"});
@@ -727,7 +733,7 @@ function importData(file){
     try{
       var o=JSON.parse(r.result);
       if(!o||o.app!=="RollPay"||!Array.isArray(o.items)||!RATES[o.cv])throw new Error("format");
-      S.cv=o.cv;S.fuel=FUELS.indexOf(o.fuel)>-1?o.fuel:"gazole";S.vt=o.vt==="societe"?"societe":"perso";S.ikMix=o.ikMix===true;S.ev=o.ev===true;S.kmPre=typeof o.kmPre==="number"&&o.kmPre>=0?o.kmPre:0;S.kmPreY=typeof o.kmPreY==="number"?o.kmPreY:0;S.exp={};
+      S.cv=o.cv;S.fuel=FUELS.indexOf(o.fuel)>-1?o.fuel:"gazole";S.vt=o.vt==="societe"?"societe":"perso";S.ikMix=o.ikMix===true;S.ev=o.ev===true;S.rc=typeof o.rc==="number"&&o.rc>0&&o.rc<=5?o.rc:0;S.kmPre=typeof o.kmPre==="number"&&o.kmPre>=0?o.kmPre:0;S.kmPreY=typeof o.kmPreY==="number"?o.kmPreY:0;S.exp={};
       S.odo=typeof o.odo==="number"?o.odo:null;S.odoMotif=String(o.odoMotif||"");S.tab=o.tab==="odo"?"odo":"quick";
       S.profile={name:String(o.profile&&o.profile.name||""),company:String(o.profile&&o.profile.company||""),home:String(o.profile&&o.profile.home||"")};
       S.items=o.items.filter(function(i){return i&&typeof i.date==="string"&&typeof i.id==="number"});
@@ -742,7 +748,7 @@ function wipe(){
   var b=$("#wipeBtn");
   if(!wipeT){b.textContent="Confirmer : tout effacer définitivement";wipeT=setTimeout(function(){wipeT=null;b.textContent="Effacer toutes mes données"},5000);return}
   clearTimeout(wipeT);wipeT=null;b.textContent="Effacer toutes mes données";
-  S.items=[];S.profile={name:"",company:"",home:""};S.odo=null;S.odoMotif="";S.vt="perso";S.ikMix=false;S.ev=false;S.kmPre=0;S.kmPreY=0;S.exp={};S.cv=5;S.ob=false;GS.st=null;
+  S.items=[];S.profile={name:"",company:"",home:""};S.odo=null;S.odoMotif="";S.vt="perso";S.ikMix=false;S.ev=false;S.rc=0;S.kmPre=0;S.kmPreY=0;S.exp={};S.cv=5;S.ob=false;GS.st=null;
   fillProfile();fillVt();renderCv();closeSheets();goCurrent();save();openSheet("sh-welcome");
 }
 function routeOf(i){if(!i.to)return i.from||"";return(i.from?i.from+" ":"")+"→ "+i.to}
@@ -751,6 +757,7 @@ function routeOf(i){if(!i.to)return i.from||"";return(i.from?i.from+" ":"")+"→
 function renderCv(){
   $("#cvChips").innerHTML=[3,4,5,6,7].map(function(c){return '<button class="'+(S.cv===c?"on":"")+'" onclick="RP.setCv('+c+')">'+(c===7?"7 CV et +":c+" CV")+"<br><small>"+nf((S.ev?BAR.e:BAR.t)[c][0],3)+" €/km</small></button>"}).join("");
   var cn=cumNow();$("#cvNote").textContent="Taux de la tranche en cours : "+nf(tierRate(cn),3)+" €/km (tranche "+tierOf(cn)+"). Modifiable à tout moment, recalcul immédiat.";
+  var rci=$("#rcIn");if(document.activeElement!==rci)rci.value=S.rc>0?String(S.rc).replace(".",","):"";rcApply();
   $("#evChk").checked=!!S.ev;$("#kmPre").value=(S.kmPreY===CY&&S.kmPre>0)?nf(S.kmPre,0):"";
   $("#cumNote").textContent="Cumul km Pro "+CY+" : "+nf(cn,0)+" km.";
 }
@@ -761,6 +768,12 @@ function fillVt(){
 }
 function setVt(v){S.vt=v;fillVt();if(showIk())renderCv();render();renderGas()}
 function setIkMix(b){S.ikMix=!!b;fillVt();if(showIk())renderCv();render();renderGas()}
+function rcApply(){
+  var r=rc();$("#offBar").hidden=!!r;
+  $("#rcNote").textContent=r?"Ce taux de "+nf(r,3)+" €/km est appliqué à tous vos km Pro (pas de tranches). Effacez le champ pour revenir au barème officiel.":"Laissez vide pour utiliser le barème officiel ci-dessous.";
+  if(r)$("#cvNote").textContent="Taux appliqué à tous vos km Pro : "+nf(r,3)+" €/km (fixé par votre employeur).";
+}
+function setRc(v){var n=parseFloat(String(v).replace(",",".").replace(/[^0-9.]/g,""));S.rc=(n>0&&n<=5)?Math.round(n*1000)/1000:0;save();rcApply();if(!S.rc)renderCv();render();renderGas()}
 function setEv(b){S.ev=!!b;renderCv();render();renderGas()}
 function setPre(v){var n=parseInt(String(v).replace(/\D/g,""),10);S.kmPre=isNaN(n)?0:n;S.kmPreY=CY;render();renderGas();$("#cumNote").textContent="Cumul km Pro "+CY+" : "+nf(cumNow(),0)+" km.";var cn=cumNow();$("#cvNote").textContent="Taux de la tranche en cours : "+nf(tierRate(cn),3)+" €/km (tranche "+tierOf(cn)+"). Modifiable à tout moment, recalcul immédiat."}
 function setCv(c){S.cv=c;renderCv();render();renderGas()}
@@ -1138,7 +1151,7 @@ $("#tkFile").addEventListener("change",function(e){
   var url=null;try{url=URL.createObjectURL(f)}catch(x){}
   attachPhoto(url);
 });
-window.monthStep=monthStep;window.goCurrent=goCurrent;window.locate=locate;window.addManualDetour=addManualDetour;window.exportCsv=exportCsv;window.RP={nudgeNo:nudgeNo,setEv:setEv,setPre:setPre,repeat:repeatItem,setIkMix:setIkMix,start:start,exportData:exportData,copyData:copyData,wipe:wipe,setVt:setVt,del:del,setCv:setCv,addDetour:addDetour,pf:pf};
+window.monthStep=monthStep;window.goCurrent=goCurrent;window.locate=locate;window.addManualDetour=addManualDetour;window.exportCsv=exportCsv;window.RP={setRc:setRc,nudgeNo:nudgeNo,setEv:setEv,setPre:setPre,repeat:repeatItem,setIkMix:setIkMix,start:start,exportData:exportData,copyData:copyData,wipe:wipe,setVt:setVt,del:del,setCv:setCv,addDetour:addDetour,pf:pf};
 window.openSheet=openSheet;window.closeSheets=closeSheets;window.openTrip=openTrip;window.setTripTab=setTripTab;window.odChange=odChange;window.odFmt=odFmt;window.odMotif=odMotif;window.odMotifTyped=odMotifTyped;window.addOdo=addOdo;window.openTicket=openTicket;window.openGas=openGas;
 window.tripInput=tripInput;window.fillTrip=fillTrip;window.setRt=setRt;window.stepKm=stepKm;window.kmTyped=kmTyped;window.addTrip=addTrip;
 window.setUsage=setUsage;window.setTkUsage=setTkUsage;window.setTkType=setTkType;window.setTkStatus=setTkStatus;window.tkChange=tkChange;window.addTicket=addTicket;
