@@ -61,7 +61,7 @@ input,textarea{font:inherit;color:var(--text)}
 .row{display:flex;align-items:center;gap:12px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:8px}
 .row .ico{flex:none;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--card2)}
 .row .ico svg{width:22px;height:22px}
-.row.trip .ico{color:var(--acc)}.row.peage .ico,.row.parking .ico{color:var(--blue)}.row.detour .ico{color:var(--amber)}
+.row.trip .ico{color:var(--acc)}.row.peage .ico,.row.parking .ico,.row.carburant .ico{color:var(--blue)}.row.detour .ico{color:var(--amber)}
 .row .m{flex:1;min-width:0}
 .row .m b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .m small{color:var(--mut);font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:2px}
@@ -222,7 +222,7 @@ body.past .hint{display:none}
     <div class="km"><span id="kmBig" style="font-size:inherit;color:inherit;margin:0;font-weight:inherit">0</span><span>km</span></div>
     <div class="two">
       <div><small id="l1">IK estimées</small><b id="ikV">0,00 €</b><em id="ikSub"></em></div>
-      <div><small id="l2">Frais annexes</small><b id="annV">0,00 €</b></div>
+      <div><small id="l2">Frais annexes</small><b id="annV">0,00 €</b><em id="annSub"></em></div>
     </div>
     <div class="tot">
       <div><small>Total à rembourser</small><b id="totV">0,00 €</b><em id="totSub"></em></div>
@@ -416,7 +416,7 @@ body.past .hint{display:none}
     <div class="lbl">Station</div><input id="edStation" class="big" autocomplete="off">
   </div>
   <div id="edTk" hidden>
-    <div class="seg" style="margin-top:12px"><button id="edPeage" onclick="edType('peage')">Péage</button><button id="edPark" onclick="edType('parking')">Stationnement</button></div>
+    <div class="seg" style="margin-top:12px"><button id="edPeage" onclick="edType('peage')">Péage</button><button id="edPark" onclick="edType('parking')">Stationnement</button><button id="edCarb" onclick="edType('carburant')">Carburant</button></div>
     <div class="lbl">Montant (€)</div><input id="edAmt" class="big" type="text" inputmode="decimal">
     <div class="lbl">Lieu</div><input id="edLieu" class="big" autocomplete="off">
   </div>
@@ -430,6 +430,7 @@ body.past .hint{display:none}
   <div class="seg">
     <button id="tkPeage" onclick="setTkType('peage')">Péage</button>
     <button id="tkParking" onclick="setTkType('parking')">Stationnement</button>
+    <button id="tkCarb" onclick="setTkType('carburant')">Carburant</button>
   </div>
   <div class="seg" id="tkUsage" hidden style="margin-top:10px">
     <button data-u="pro" onclick="setTkUsage('pro')">Pro (remboursable)</button>
@@ -620,14 +621,14 @@ function usageOf(i){return i.usage==="perso"?"perso":"pro"}
 
 /* ---------- calculs ---------- */
 function totals(){
-  var km=0,perso=0,ann=0,bad=0;
+  var km=0,perso=0,ann=0,bad=0,fuel=0;
   cur().forEach(function(i){
     var pr=usageOf(i)==="perso";
-    if(i.kind==="ticket"){if(!pr){ann+=i.amount;if(i.status!=="joint")bad++}}
+    if(i.kind==="ticket"){if(i.type==="carburant"&&!pr)fuel+=i.amount;if(!pr&&!fuelInfo(i)){ann+=i.amount;if(i.status!=="joint")bad++}}
     else if(pr)perso+=i.km;else km+=i.km;
   });
   IKM=null;EFM=null;var ik=0,fran=0;cur().forEach(function(i){ik+=ikRow(i);fran+=proKm(i)-effKm(i)});ik=r2(ik);
-  return{km:km,perso:perso,ik:ik,fran:fran,ann:ann,tot:ik+ann,bad:bad};
+  return{km:km,perso:perso,ik:ik,fran:fran,ann:ann,tot:ik+ann,bad:bad,fuel:fuel};
 }
 function ikOf(km){
   var c=cumNow(),t=($("#tripDate")&&$("#sh-trip").classList.contains("on"))?tripDay():todayIso(),u=0;S.items.forEach(function(i){if(i.date===t)u+=proKm(i)});
@@ -652,6 +653,7 @@ var ICONS={
   parking:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 17V8h4a3 3 0 0 1 0 6H9"/></svg>',
   detour:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/></svg>'
 };
+ICONS.carburant=ICONS.detour;
 var STATUS={joint:"Justificatif joint",verif:"À vérifier",manquant:"Manquant"};
 function render(){
   var t=totals();
@@ -674,6 +676,7 @@ function render(){
   var netKm=t.km-t.fran;tween("#kmBig","km",netKm,function(v){return nf(v,Math.abs(netKm%1)>0.001?1:0)});
   if(soc)tween("#ikV","ik",t.perso,function(v){return nf(v,0)+" km"});else tween("#ikV","ik",t.ik,eur);
   tween("#annV","ann",t.ann,eur);
+  $("#annSub").textContent=t.fuel>0?(showIk()?"Carburant "+eur(t.fuel)+" · inclus dans les IK":"dont carburant "+eur(t.fuel)):"";
   tween("#totV","tot",t.tot,eur);
   var wm=t.bad?("⚠ "+t.bad+" justificatif"+(t.bad>1?"s":"")+" à vérifier"):"";
   $("#warnV").textContent=soc?"":wm;$("#warnS").textContent=soc?wm:"";
@@ -704,6 +707,8 @@ function dayGroups(list){
   });
   return out;
 }
+function tkName(t){return t==="peage"?"Péage":t==="carburant"?"Carburant":"Stationnement"}
+function fuelInfo(i){return i.kind==="ticket"&&i.type==="carburant"&&showIk()}
 function odoRange(i){return nf(i.start,0)+" → "+nf(i.end,0)+" km"}
 function motifOf(i){var m=i.motif||"";if(usageOf(i)==="perso"){if(!m||m==="Tournée")return"Trajet perso";if(m==="Déplacement pro")return"Déplacement perso"}return m||(i.kind==="odo"?"Tournée":"")}
 function uchip(i){var u=usageOf(i);return true?' <span class="chip '+u+'">'+(u==="pro"?"Pro":"Perso")+"</span>":""}
@@ -713,7 +718,7 @@ function rowHtml(i){
   if(i.kind==="odo"){cls="trip";title=esc(motifOf(i));sub=fdate(i.date)+" · "+odoRange(i)+uchip(i);v1="+"+kmf(i.km)+" km";v2=ikTxt(i)}
   else if(i.kind==="trip"){cls="trip";title=esc(routeOf(i)||(usageOf(i)==="perso"?"Trajet perso":"Trajet pro"))+(i.rt?" · A/R":"");sub=fdate(i.date)+" · "+esc(motifOf(i))+uchip(i);v1=kmf(i.km)+" km";v2=ikTxt(i)}
   else if(i.kind==="detour"){cls="detour";title="Détour essence";sub=fdate(i.date)+" · "+esc(i.station)+uchip(i);v1="+"+kmf(i.km)+" km";v2=ikTxt(i)}
-  else{cls=i.type;title=(i.type==="peage"?"Péage":"Stationnement")+(i.lieu?" · "+esc(i.lieu):"");sub=fdate(i.date)+' · <span class="chip '+i.status+'">'+STATUS[i.status]+"</span>"+uchip(i);v1=eur(i.amount)}
+  else{cls=i.type;title=tkName(i.type)+(i.lieu?" · "+esc(i.lieu):"");sub=fdate(i.date)+' · <span class="chip '+i.status+'">'+STATUS[i.status]+"</span>"+uchip(i);v1=eur(i.amount)}
   return '<div class="row '+cls+'"><div class="ico">'+ICONS[cls]+'</div><div class="m" onclick="RP.edit('+i.id+')"><b>'+title+"</b><small>"+sub+'</small></div><div class="v" onclick="RP.edit('+i.id+')"><b>'+v1+"</b>"+v2+'</div>'+(i.kind==="ticket"?"":'<button class="rep" aria-label="Répéter cette ligne" onclick="RP.repeat('+i.id+')">Répéter</button>')+'<button class="del" aria-label="Supprimer" onclick="RP.del('+i.id+')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>';
 }
 
@@ -750,7 +755,7 @@ function editItem(id){
 function paintEd(){
   document.querySelectorAll("#edUsage button").forEach(function(b){b.classList.toggle("on",b.dataset.u===ED.usage)});
   $("#edAS").classList.toggle("on",!ED.rt);$("#edAR").classList.toggle("on",!!ED.rt);
-  $("#edPeage").classList.toggle("on",ED.type==="peage");$("#edPark").classList.toggle("on",ED.type==="parking");
+  $("#edPeage").classList.toggle("on",ED.type==="peage");$("#edPark").classList.toggle("on",ED.type==="parking");$("#edCarb").classList.toggle("on",ED.type==="carburant");
 }
 function edUse(u){ED.usage=u;paintEd()}
 function edRt(v){ED.rt=v;paintEd()}
@@ -803,10 +808,10 @@ function exportCsv(){
   var rows=[H],list=cur().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
   list.forEach(function(i){
     var pr=usageOf(i)==="perso",r;
-    if(i.kind==="ticket")r=[csvDate(i.date),i.type==="peage"?"Péage":"Stationnement",i.lieu||"","",pr?"Perso":"Pro","",];
+    if(i.kind==="ticket")r=[csvDate(i.date),tkName(i.type),i.lieu||"","",pr?"Perso":"Pro","",];
     else r=[csvDate(i.date),i.kind==="odo"?"Compteur":i.kind==="detour"?"Détour carburant":"Trajet",i.kind==="odo"?odoRange(i):i.kind==="detour"?i.station:routeOf(i)+(i.rt?" (A/R)":""),motifOf(i),pr?"Perso":"Pro",csvNum(i.km,1)];
     if(ik)r.push(i.kind!=="ticket"&&!pr?csvNum(ikRow(i),2):"");
-    r.push(i.kind==="ticket"&&!pr?csvNum(i.amount,2):"",i.kind==="ticket"?STATUS[i.status]:"");
+    r.push(i.kind==="ticket"&&!pr&&!fuelInfo(i)?csvNum(i.amount,2):"",i.kind==="ticket"?STATUS[i.status]:"");
     rows.push(r);
   });
   var t=totals(),T=["TOTAL Pro","","","","Pro",csvNum(t.km,1)];if(ik)T.push(csvNum(t.ik,2));T.push(csvNum(t.ann,2),"");rows.push(T);
@@ -1072,7 +1077,7 @@ function fillTk(){
 function setTkUsage(u){tk.usage=u;paintTk()}
 function paintTk(){
   var ug=$("#tkUsage");ug.hidden=false;ug.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.dataset.u===tk.usage)});
-  $("#tkPeage").classList.toggle("on",tk.type==="peage");$("#tkParking").classList.toggle("on",tk.type==="parking");
+  $("#tkPeage").classList.toggle("on",tk.type==="peage");$("#tkParking").classList.toggle("on",tk.type==="parking");$("#tkCarb").classList.toggle("on",tk.type==="carburant");
   document.querySelectorAll("#tkStatus button").forEach(function(b){b.classList.toggle("on",b.dataset.s===tk.status)});
   var f=[];
   if(tk.status!=="joint")f.push("Sans justificatif joint, le remboursement peut être refusé");
@@ -1168,10 +1173,10 @@ function docData(){
   var allTrips=cur().filter(function(i){return i.kind!=="ticket"}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
   var allTix=cur().filter(function(i){return i.kind==="ticket"}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id});
   var np=function(i){return usageOf(i)!=="perso"};
-  var trips=allTrips.filter(np),tix=allTix.filter(np),persoKm=0;
+  var trips=allTrips.filter(np),tix=allTix.filter(function(i){return np(i)&&!fuelInfo(i)}),persoKm=0;
   allTrips.forEach(function(i){if(!np(i))persoKm+=i.km});
-  var pe=0,pa=0;tix.forEach(function(t){if(t.type==="peage")pe+=t.amount;else pa+=t.amount});
-  return{trips:trips,tix:tix,pe:pe,pa:pa,t:totals(),allTrips:allTrips,persoKm:persoKm,persoTix:allTix.length-tix.length};
+  var pe=0,pa=0,fu=0;tix.forEach(function(t){if(t.type==="peage")pe+=t.amount;else if(t.type==="carburant")fu+=t.amount;else pa+=t.amount});
+  return{trips:trips,tix:tix,pe:pe,pa:pa,fu:fu,t:totals(),allTrips:allTrips,persoKm:persoKm,persoTix:allTix.filter(function(i){return!np(i)}).length};
 }
 function odoStartOf(i){return i.kind==="odo"?i.start:(typeof i.os==="number"?i.os:null)}
 function odoEndOf(i){return i.kind==="odo"?i.end:(typeof i.oe==="number"?i.oe:null)}
@@ -1186,7 +1191,7 @@ function openDocSoc(){
     var a=odoStartOf(i),b=odoEndOf(i);
     return"<tr><td>"+fdate(i.date)+"</td><td>"+l+'<br><span style="color:#5b6878">'+sub+"</span></td><td>"+(a!=null&&b!=null?nf(a,0)+" → "+nf(b,0):"—")+'</td><td class="r">'+kmf(i.km)+" km</td></tr>";
   }).join("")||'<tr><td colspan="4" style="color:#5b6878">Aucune tournée Pro</td></tr>';
-  var tx=d.tix.map(function(i){return"<tr><td>"+fdate(i.date)+"</td><td>"+(i.type==="peage"?"Péage":"Stationnement")+'<br><span style="color:#5b6878">'+esc(i.lieu||"—")+'</span></td><td><span class="chip '+i.status+'">'+STATUS[i.status]+'</span></td><td class="r">'+eur(i.amount)+"</td></tr>"}).join("")||'<tr><td colspan="4" style="color:#5b6878">Aucun frais annexe Pro</td></tr>';
+  var tx=d.tix.map(function(i){return"<tr><td>"+fdate(i.date)+"</td><td>"+tkName(i.type)+'<br><span style="color:#5b6878">'+esc(i.lieu||"—")+'</span></td><td><span class="chip '+i.status+'">'+STATUS[i.status]+'</span></td><td class="r">'+eur(i.amount)+"</td></tr>"}).join("")||'<tr><td colspan="4" style="color:#5b6878">Aucun frais annexe Pro</td></tr>';
   var al=S.ikMix?'<p style="font-size:12px;color:#5b6878;margin:10px 0 0">'+cumNote()+"</p>":"";
   if(!S.profile.name||!S.profile.company)al+='<div class="alert">⚠ Nom ou entreprise non renseigné : à compléter dans « Mon véhicule ».</div>';
   if(t.bad)al+='<div class="alert">⚠ '+t.bad+" justificatif"+(t.bad>1?"s":"")+" à vérifier ou manquant"+(t.bad>1?"s":"")+" : à compléter avant l’envoi.</div>";
@@ -1207,7 +1212,7 @@ function copySoc(){
   L.push("RELEVÉ KILOMÉTRIQUE PRO / PERSO – "+MONTHS[M]+" "+Y,(S.profile.company||"")+(S.profile.name?" · "+S.profile.name:""),"Véhicule mixte Pro / Perso"+(S.ikMix?" · "+S.cv+" CV · barème "+barLbl()+" (IK sur km Pro uniquement)":""),"Compteur début de mois : "+(sp.s!=null?nf(sp.s,0)+" km":"—"),"Compteur fin de mois : "+(sp.e!=null?nf(sp.e,0)+" km":"—"),"","TOURNÉES PRO");
   d.trips.forEach(function(i){var a=odoStartOf(i),b=odoEndOf(i);L.push(fdate(i.date)+"  "+tripLbl(i)+(a!=null&&b!=null?"  ("+nf(a,0)+" → "+nf(b,0)+")":"")+"  "+kmf(i.km)+" km")});
   L.push("Total km Pro : "+kmf(t.km)+" km ("+pctOf(t.km,d.persoKm)+")","Total km Perso : "+kmf(d.persoKm)+" km ("+pctOf(d.persoKm,t.km)+")","","FRAIS ANNEXES PRO");
-  d.tix.forEach(function(i){L.push(fdate(i.date)+"  "+(i.type==="peage"?"Péage":"Stationnement")+" "+(i.lieu||"")+"  "+eur(i.amount)+"  ["+STATUS[i.status]+"]")});
+  d.tix.forEach(function(i){L.push(fdate(i.date)+"  "+tkName(i.type)+" "+(i.lieu||"")+"  "+eur(i.amount)+"  ["+STATUS[i.status]+"]")});
   if(S.ikMix)L.push("",(t.fran>0?"FRANCHISE EMPLOYEUR : −"+nf(t.fran,1)+" km (km Pro remboursables : "+nf(t.km-t.fran,1)+" km)":""),"INDEMNITÉS KILOMÉTRIQUES (km Pro) : "+eur(t.ik),cumNote(),"FRAIS ANNEXES PRO : "+eur(t.ann),"TOTAL À REMBOURSER : "+eur(t.tot));else L.push("","FRAIS ANNEXES À REMBOURSER : "+eur(t.ann));
   try{navigator.clipboard.writeText(L.join("\n")).then(function(){toast("Relevé copié")},function(){toast("Copie impossible ici")})}catch(e){toast("Copie impossible ici")}
 }
@@ -1219,7 +1224,7 @@ function openDoc(){
     return"<tr><td>"+fdate(i.date)+"</td><td>"+l+"<br><span style=\"color:#5b6878\">"+(i.kind==="detour"?"Carburant":i.kind==="odo"?"Relevé du compteur":esc(i.motif))+'</span></td><td class="r">'+kmf(i.km)+' km</td><td class="r">'+eur(ikRow(i))+"</td></tr>";
   }).join("")||'<tr><td colspan="4" style="color:#5b6878">Aucun trajet</td></tr>';
   var tx=d.tix.map(function(i){
-    return"<tr><td>"+fdate(i.date)+"</td><td>"+(i.type==="peage"?"Péage":"Stationnement")+"<br><span style=\"color:#5b6878\">"+esc(i.lieu||"—")+'</span></td><td><span class="chip '+i.status+'">'+STATUS[i.status]+'</span></td><td class="r">'+eur(i.amount)+"</td></tr>";
+    return"<tr><td>"+fdate(i.date)+"</td><td>"+tkName(i.type)+"<br><span style=\"color:#5b6878\">"+esc(i.lieu||"—")+'</span></td><td><span class="chip '+i.status+'">'+STATUS[i.status]+'</span></td><td class="r">'+eur(i.amount)+"</td></tr>";
   }).join("")||'<tr><td colspan="4" style="color:#5b6878">Aucun ticket</td></tr>';
   var al='<p style="font-size:12px;color:#5b6878;margin:10px 0 0">'+cumNote()+"</p>"+(!S.profile.name||!S.profile.company?'<div class="alert">⚠ Nom ou entreprise non renseigné : à compléter dans « Mon véhicule ».</div>':"")+(t.bad?'<div class="alert">⚠ '+t.bad+" justificatif"+(t.bad>1?"s":"")+" à vérifier ou manquant"+(t.bad>1?"s":"")+" : à compléter avant l’envoi à l’employeur.</div>":"");
   $("#paper").innerHTML=
@@ -1227,7 +1232,7 @@ function openDoc(){
    '<div class="meta"><div><span>Salarié</span>'+esc(S.profile.name||"—")+"</div><div><span>Entreprise</span>"+esc(S.profile.company||"—")+"</div><div><span>Véhicule</span>"+(S.cv===7?"7 CV et +":S.cv+" CV")+"</div><div><span>Barème IK</span>"+barLbl()+"</div><div><span>Période</span>01/"+String(M+1).padStart(2,"0")+" au "+new Date(Y,M+1,0).getDate()+"/"+String(M+1).padStart(2,"0")+"/"+Y+"</div><div><span>Établie le</span>"+fdate(todayIso())+"/"+NOW.getFullYear()+"</div></div>"+
    "<h2>Trajets · indemnités kilométriques</h2><table><tr><th>Date</th><th>Trajet</th><th class=\"r\">Km</th><th class=\"r\">IK</th></tr>"+tr+'<tr class="tt"><td colspan="2">Total</td><td class="r">'+kmf(t.km)+' km</td><td class="r">'+eur(t.ik)+"</td></tr>"+(t.fran>0?'<tr><td colspan="2">Franchise employeur ('+nf(frKm(),0)+' km par jour, non remboursés)</td><td class="r">−'+nf(t.fran,1)+' km</td><td></td></tr><tr class="tt"><td colspan="2">Km remboursables</td><td class="r">'+nf(t.km-t.fran,1)+' km</td><td class="r">'+eur(t.ik)+"</td></tr>":"")+"</table>"+
    "<h2>Péages et stationnement</h2><table><tr><th>Date</th><th>Nature</th><th>Justificatif</th><th class=\"r\">Montant</th></tr>"+tx+'<tr class="tt"><td colspan="3">Total</td><td class="r">'+eur(t.ann)+"</td></tr></table>"+
-   '<div class="sum"><div><span>Indemnités kilométriques ('+nf(t.km-t.fran,1)+' km remboursables'+(t.fran>0?', franchise −'+nf(t.fran,1)+' km':'')+')</span><span>'+eur(t.ik)+"</span></div><div><span>Péages</span><span>"+eur(d.pe)+"</span></div><div><span>Stationnement</span><span>"+eur(d.pa)+'</span></div><div class="g"><span>Total à rembourser</span><span>'+eur(t.tot)+"</span></div></div>"+al+
+   '<div class="sum"><div><span>Indemnités kilométriques ('+nf(t.km-t.fran,1)+' km remboursables'+(t.fran>0?', franchise −'+nf(t.fran,1)+' km':'')+')</span><span>'+eur(t.ik)+"</span></div><div><span>Péages</span><span>"+eur(d.pe)+"</span></div><div><span>Stationnement</span><span>"+eur(d.pa)+'</span></div>'+(d.fu>0?"<div><span>Carburant</span><span>"+eur(d.fu)+"</span></div>":"")+'<div class="g"><span>Total à rembourser</span><span>'+eur(t.tot)+"</span></div></div>"+al+
    '<div class="sig"><div>Signature du salarié</div><div>Validation employeur</div></div>';
   $("#doc").hidden=false;$("#docbar").hidden=false;$("#doc").scrollTop=0;document.body.style.overflow="hidden";
 }
@@ -1239,7 +1244,7 @@ function copyDoc(){
   L.push("NOTE DE FRAIS – "+MONTHS[M]+" "+Y,(S.profile.company||"")+(S.profile.name?" · "+S.profile.name:""),"Véhicule : "+S.cv+" CV · barème "+barLbl(),"","TRAJETS");
   d.trips.forEach(function(i){L.push(fdate(i.date)+"  "+(i.kind==="odo"?(i.motif||"Tournée")+" · compteur "+odoRange(i):i.kind==="detour"?"Détour "+i.station:routeOf(i)+(i.rt?" (A/R)":"")+(i.kind==="odo"?"":" ["+i.motif+"]"))+"  "+kmf(i.km)+" km  "+eur(ikRow(i)))});
   L.push("Total : "+kmf(t.km)+" km · "+eur(t.ik),(t.fran>0?"Franchise employeur : −"+nf(t.fran,1)+" km · km remboursables : "+nf(t.km-t.fran,1)+" km":""),cumNote(),"","PÉAGES / STATIONNEMENT");
-  d.tix.forEach(function(i){L.push(fdate(i.date)+"  "+(i.type==="peage"?"Péage":"Stationnement")+" "+(i.lieu||"")+"  "+eur(i.amount)+"  ["+STATUS[i.status]+"]")});
+  d.tix.forEach(function(i){L.push(fdate(i.date)+"  "+tkName(i.type)+" "+(i.lieu||"")+"  "+eur(i.amount)+"  ["+STATUS[i.status]+"]")});
   L.push("Total : "+eur(t.ann),"","TOTAL À REMBOURSER : "+eur(t.tot));
   var txt=L.join("\n");
   try{navigator.clipboard.writeText(txt).then(function(){toast("Récapitulatif copié")},function(){toast("Copie impossible ici")})}catch(e){toast("Copie impossible ici")}
