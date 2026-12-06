@@ -293,6 +293,7 @@ body.past .acts,body.past .row .del{display:none}
 <div class="sheet" id="sh-data" role="dialog" aria-label="Paramètres et données">
   <div class="grab"></div>
   <h3>Paramètres &amp; données <button onclick="closeSheets()">Fermer</button></h3>
+  <p class="note" style="margin:0 0 10px">🔒 Aucun compte, aucune publicité, aucun suivi GPS : vos trajets ne quittent jamais votre appareil. Barème IK intégré : barème kilométrique 2026 (voitures).</p>
   <p class="t">Vos données sont enregistrées uniquement sur cet appareil. Exportez une sauvegarde pour ne rien perdre en changeant de téléphone ou de navigateur.</p>
   <button class="cta" style="margin-top:6px" onclick="RP.exportData()">Sauvegarder (JSON)</button>
   <button class="link" onclick="RP.copyData()">Copier la sauvegarde dans le presse-papiers</button>
@@ -317,6 +318,7 @@ body.past .acts,body.past .row .del{display:none}
     <button class="mic" id="micBtn" onclick="toggleMic()" aria-label="Dicter le trajet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
   </div>
   <p class="hint" id="micMsg" hidden></p>
+  <div id="favBox" hidden><div class="lbl">Mes trajets habituels</div><div class="chips" id="favChips"></div></div>
   <div class="lbl">Exemples</div>
   <div class="chips">
     <button onclick="fillTrip('Aller-retour 35 km client')">A/R 35 km client</button>
@@ -811,7 +813,20 @@ function setUsage(u){
   else{ch.hidden=false;f.placeholder="Ou motif libre (court)";if(!f.value)f.value=S.odoMotif||"";odMarkChips()}
   if(S.ikMix){try{odChange();if(tp)renderTrip()}catch(e){}}
 }
-function openTrip(){
+function favText(f){return(f.rt?"Aller-retour ":"")+(f.to?(f.from?f.from+" ":"")+"→ "+f.to+" ":(f.from?f.from+" ":""))+nf(f.base,f.base%1?1:0)+" km"+(f.motif?" "+f.motif:"")}
+function renderFavs(){
+  var m={};S.items.forEach(function(i){if(i.kind!=="trip"||usageOf(i)==="perso"||!(i.km>0))return;
+    var b=i.rt?i.km/2:i.km,k=[i.from||"",i.to||"",i.rt?1:0,b,i.motif||""].join("|");
+    if(!m[k])m[k]={from:i.from||"",to:i.to||"",rt:!!i.rt,base:b,motif:i.motif||"",n:0,last:""};
+    m[k].n++;if(i.date>m[k].last)m[k].last=i.date});
+  var L=Object.keys(m).map(function(k){return m[k]}).filter(function(f){return f.n>=2}).sort(function(a,b){return b.n-a.n||(a.last<b.last?1:-1)}).slice(0,4);
+  window.FAV=L;
+  $("#favBox").hidden=!L.length;
+  $("#favChips").innerHTML=L.map(function(f,i){return'<button onclick="fillFav('+i+')">'+esc((f.to?(f.from?f.from+" → ":"→ ")+f.to:(f.motif||"Trajet"))+" · "+nf(f.base,f.base%1?1:0)+" km"+(f.rt?" A/R":""))+"</button>"}).join("");
+}
+function fillFav(i){var f=window.FAV&&window.FAV[i];if(f)fillTrip(favText(f))}
+window.fillFav=fillFav;
+function openTrip(){renderFavs();
   tu="pro";paintUsage();micMsg("");tp=null;$("#tripText").value="";renderTrip();
   $("#odEnd").value="";$("#odMotif").value=S.odoMotif||"";
   setTripTab(S.tab==="odo"?"odo":"quick",true);
