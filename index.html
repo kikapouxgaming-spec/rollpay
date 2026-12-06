@@ -127,6 +127,7 @@ input,textarea{font:inherit;color:var(--text)}
 .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-right:4px;background:#1c2a3b;color:var(--blue)}
 .tag.p{background:#12301f;color:var(--green)}
 .note{font-size:12px;color:var(--mut);margin-top:6px}
+.fuelrow{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--card2);font-size:13px;color:var(--mut)}.fuelrow b{margin-left:auto;font-size:17px;color:var(--amber)}.fuelrow em{flex-basis:100%;font-style:normal;font-size:11px}
 .dh{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:14px 2px 6px}.dh:first-child{margin-top:4px}.dh b{font-size:14px;text-transform:capitalize}.dh small{display:block;color:var(--mut);font-size:11px;margin-top:2px}.dh>span{font-weight:800;font-size:15px;color:var(--acc);white-space:nowrap}
 .row .rep{flex:none;height:32px;padding:0 10px;border-radius:10px;border:1px solid var(--line);color:var(--acc);font-size:12px;font-weight:700}
 .row .rep:active{background:var(--card2)}
@@ -224,6 +225,7 @@ body.past .hint{display:none}
       <div><small id="l1">IK estimées</small><b id="ikV">0,00 €</b><em id="ikSub"></em></div>
       <div><small id="l2">Frais annexes</small><b id="annV">0,00 €</b><em id="annSub"></em></div>
     </div>
+    <div class="fuelrow" id="fuelRow" hidden><span>⛽ Essence du mois</span><b id="fuelV">0,00 €</b><em id="fuelSub"></em></div>
     <div class="tot">
       <div><small>Total à rembourser</small><b id="totV">0,00 €</b><em id="totSub"></em></div>
       <div class="warn" id="warnV"></div>
@@ -676,6 +678,7 @@ function render(){
   var netKm=t.km-t.fran;tween("#kmBig","km",netKm,function(v){return nf(v,Math.abs(netKm%1)>0.001?1:0)});
   if(soc)tween("#ikV","ik",t.perso,function(v){return nf(v,0)+" km"});else tween("#ikV","ik",t.ik,eur);
   tween("#annV","ann",t.ann,eur);
+  $("#fuelRow").hidden=!(t.fuel>0);$("#fuelV").textContent=eur(t.fuel);$("#fuelSub").textContent=showIk()?"Déjà inclus dans les IK : non ajouté au total à rembourser":"Ajouté aux frais annexes";
   $("#annSub").textContent=t.fuel>0?(showIk()?"Carburant "+eur(t.fuel)+" · inclus dans les IK":"dont carburant "+eur(t.fuel)):"";
   tween("#totV","tot",t.tot,eur);
   var wm=t.bad?("⚠ "+t.bad+" justificatif"+(t.bad>1?"s":"")+" à vérifier"):"";
@@ -1175,8 +1178,8 @@ function docData(){
   var np=function(i){return usageOf(i)!=="perso"};
   var trips=allTrips.filter(np),tix=allTix.filter(function(i){return np(i)&&!fuelInfo(i)}),persoKm=0;
   allTrips.forEach(function(i){if(!np(i))persoKm+=i.km});
-  var pe=0,pa=0,fu=0;tix.forEach(function(t){if(t.type==="peage")pe+=t.amount;else if(t.type==="carburant")fu+=t.amount;else pa+=t.amount});
-  return{trips:trips,tix:tix,pe:pe,pa:pa,fu:fu,t:totals(),allTrips:allTrips,persoKm:persoKm,persoTix:allTix.filter(function(i){return!np(i)}).length};
+  var fi=0;allTix.forEach(function(t){if(np(t)&&fuelInfo(t))fi+=t.amount});var pe=0,pa=0,fu=0;tix.forEach(function(t){if(t.type==="peage")pe+=t.amount;else if(t.type==="carburant")fu+=t.amount;else pa+=t.amount});
+  return{trips:trips,tix:tix,pe:pe,pa:pa,fu:fu,fi:fi,t:totals(),allTrips:allTrips,persoKm:persoKm,persoTix:allTix.filter(function(i){return!np(i)}).length};
 }
 function odoStartOf(i){return i.kind==="odo"?i.start:(typeof i.os==="number"?i.os:null)}
 function odoEndOf(i){return i.kind==="odo"?i.end:(typeof i.oe==="number"?i.oe:null)}
@@ -1232,7 +1235,7 @@ function openDoc(){
    '<div class="meta"><div><span>Salarié</span>'+esc(S.profile.name||"—")+"</div><div><span>Entreprise</span>"+esc(S.profile.company||"—")+"</div><div><span>Véhicule</span>"+(S.cv===7?"7 CV et +":S.cv+" CV")+"</div><div><span>Barème IK</span>"+barLbl()+"</div><div><span>Période</span>01/"+String(M+1).padStart(2,"0")+" au "+new Date(Y,M+1,0).getDate()+"/"+String(M+1).padStart(2,"0")+"/"+Y+"</div><div><span>Établie le</span>"+fdate(todayIso())+"/"+NOW.getFullYear()+"</div></div>"+
    "<h2>Trajets · indemnités kilométriques</h2><table><tr><th>Date</th><th>Trajet</th><th class=\"r\">Km</th><th class=\"r\">IK</th></tr>"+tr+'<tr class="tt"><td colspan="2">Total</td><td class="r">'+kmf(t.km)+' km</td><td class="r">'+eur(t.ik)+"</td></tr>"+(t.fran>0?'<tr><td colspan="2">Franchise employeur ('+nf(frKm(),0)+' km par jour, non remboursés)</td><td class="r">−'+nf(t.fran,1)+' km</td><td></td></tr><tr class="tt"><td colspan="2">Km remboursables</td><td class="r">'+nf(t.km-t.fran,1)+' km</td><td class="r">'+eur(t.ik)+"</td></tr>":"")+"</table>"+
    "<h2>Péages et stationnement</h2><table><tr><th>Date</th><th>Nature</th><th>Justificatif</th><th class=\"r\">Montant</th></tr>"+tx+'<tr class="tt"><td colspan="3">Total</td><td class="r">'+eur(t.ann)+"</td></tr></table>"+
-   '<div class="sum"><div><span>Indemnités kilométriques ('+nf(t.km-t.fran,1)+' km remboursables'+(t.fran>0?', franchise −'+nf(t.fran,1)+' km':'')+')</span><span>'+eur(t.ik)+"</span></div><div><span>Péages</span><span>"+eur(d.pe)+"</span></div><div><span>Stationnement</span><span>"+eur(d.pa)+'</span></div>'+(d.fu>0?"<div><span>Carburant</span><span>"+eur(d.fu)+"</span></div>":"")+'<div class="g"><span>Total à rembourser</span><span>'+eur(t.tot)+"</span></div></div>"+al+
+   '<div class="sum"><div><span>Indemnités kilométriques ('+nf(t.km-t.fran,1)+' km remboursables'+(t.fran>0?', franchise −'+nf(t.fran,1)+' km':'')+')</span><span>'+eur(t.ik)+"</span></div><div><span>Péages</span><span>"+eur(d.pe)+"</span></div><div><span>Stationnement</span><span>"+eur(d.pa)+'</span></div>'+(d.fu>0?"<div><span>Carburant</span><span>"+eur(d.fu)+"</span></div>":"")+(d.fi>0?"<div><span>Carburant du mois (inclus dans les IK, non ajouté)</span><span>"+eur(d.fi)+"</span></div>":"")+'<div class="g"><span>Total à rembourser</span><span>'+eur(t.tot)+"</span></div></div>"+al+
    '<div class="sig"><div>Signature du salarié</div><div>Validation employeur</div></div>';
   $("#doc").hidden=false;$("#docbar").hidden=false;$("#doc").scrollTop=0;document.body.style.overflow="hidden";
 }
