@@ -186,6 +186,10 @@ body.past .acts,body.past .row .del{display:none}
 .instbtn[hidden]{display:none}
 .iosb{color:var(--acc);font-size:12px;font-weight:700;margin-top:6px;padding:6px 10px;border:1px solid var(--line);border-radius:99px}
 .iosb[hidden]{display:none}
+.daterow{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
+.daterow button{height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);color:var(--mut);font-size:13px;font-weight:600}
+.daterow button.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.daterow input{flex:1;min-width:140px;height:36px;background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:0 10px;font-size:14px}
 .calcb{margin-top:12px;width:100%;height:46px;border-radius:12px;border:1px solid var(--acc);color:var(--acc);font-weight:700;font-size:14px}
 .calcb:disabled{opacity:.6}
 .ist{display:flex;gap:12px;align-items:flex-start;margin:12px 0;padding:14px;background:var(--card2);border:1px solid var(--line);border-radius:14px}
@@ -316,6 +320,7 @@ body.past .acts,body.past .row .del{display:none}
 <div class="sheet" id="sh-trip" role="dialog" aria-label="Ajouter un trajet">
   <div class="grab"></div>
   <h3>+ Trajet <button onclick="closeSheets()">Fermer</button></h3>
+  <div class="daterow"><span class="lbl" style="margin:0">Date</span><button id="dToday" onclick="setTripDay(0)">Aujourd’hui</button><button id="dYest" onclick="setTripDay(-1)">Hier</button><input id="tripDate" type="date" aria-label="Date du trajet" oninput="tripDayChanged()"></div>
   <div class="seg tabs" id="tripTabs">
     <button id="tabQuick" onclick="setTripTab('quick')">Trajet rapide</button>
     <button id="tabOdo" onclick="setTripTab('odo')">Compteur (Départ / Arrivée)</button>
@@ -588,7 +593,7 @@ function totals(){
   return{km:km,perso:perso,ik:ik,fran:fran,ann:ann,tot:ik+ann,bad:bad};
 }
 function ikOf(km){
-  var c=cumNow(),t=todayIso(),u=0;S.items.forEach(function(i){if(i.date===t)u+=proKm(i)});
+  var c=cumNow(),t=($("#tripDate")&&$("#sh-trip").classList.contains("on"))?tripDay():todayIso(),u=0;S.items.forEach(function(i){if(i.date===t)u+=proKm(i)});
   var eff=km-Math.min(km,Math.max(0,frKm()-u));return r2(fcum(c+eff)-fcum(c));
 }
 
@@ -891,7 +896,14 @@ function renderFavs(){
 }
 function fillFav(i){var f=window.FAV&&window.FAV[i];if(f)fillTrip(favText(f))}
 window.fillFav=fillFav;
-function openTrip(){renderFavs();
+function monthStartIso(){return NOW.getFullYear()+"-"+String(NOW.getMonth()+1).padStart(2,"0")+"-01"}
+function dayIso(off){var d=new Date(NOW.getFullYear(),NOW.getMonth(),NOW.getDate()+off);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function tripDay(){var el=$("#tripDate"),v=el&&el.value;return(v&&v>=monthStartIso()&&v<=todayIso())?v:todayIso()}
+function paintDay(){var v=tripDay();$("#dToday").classList.toggle("on",v===todayIso());$("#dYest").classList.toggle("on",v===dayIso(-1))}
+function setTripDay(off){var v=dayIso(off);if(v<monthStartIso())v=monthStartIso();$("#tripDate").value=v;tripDayChanged()}
+function tripDayChanged(){paintDay();if(tp)renderTrip();try{odChange()}catch(e){}}
+window.setTripDay=setTripDay;window.tripDayChanged=tripDayChanged;
+function openTrip(){var td=$("#tripDate");td.min=monthStartIso();td.max=todayIso();td.value=todayIso();paintDay();renderFavs();
   tu="pro";paintUsage();micMsg("");tp=null;$("#tripText").value="";renderTrip();
   $("#odEnd").value="";$("#odMotif").value=S.odoMotif||"";
   setTripTab(S.tab==="odo"?"odo":"quick",true);
@@ -937,14 +949,14 @@ function odChange(){
 function addOdo(){
   var s=odNum($("#odStart")),e=odEndVal();if(s==null||e==null||e<=s)return;
   var m=$("#odMotif").value.trim()||(tu==="perso"?"Trajet perso":"Tournée"),km=e-s;
-  S.items.push({id:++uid,kind:"odo",date:todayIso(),motif:m,start:s,end:e,km:km,usage:tu});
+  S.items.push({id:++uid,kind:"odo",date:tripDay(),motif:m,start:s,end:e,km:km,usage:tu});
   S.odo=e;if(tu!=="perso")S.odoMotif=$("#odMotif").value.trim();
   closeSheets();render();toast("+"+nf(km,0)+" km"+(tu==="pro"?" Pro":" Perso")+" · prochain départ : "+nf(e,0));
 }
 function addTrip(){
   if(!tp||!(tp.base>0))return;
   var total=tp.base*(tp.rt?2:1);
-  var it={id:++uid,kind:"trip",date:todayIso(),from:tp.from,to:tp.to,rt:tp.rt,km:total,motif:(tu==="perso"&&tp.motif==="Déplacement pro")?"Déplacement perso":tp.motif,usage:tu};
+  var it={id:++uid,kind:"trip",date:tripDay(),from:tp.from,to:tp.to,rt:tp.rt,km:total,motif:(tu==="perso"&&tp.motif==="Déplacement pro")?"Déplacement perso":tp.motif,usage:tu};
   stampOdo(it);S.items.push(it);
   closeSheets();render();toast("+"+kmf(total)+" km"+(tu==="pro"?" Pro":" Perso")+" ajoutés au mois");
 }
@@ -954,7 +966,7 @@ var tk=null;
 function newTk(){return{usage:"pro",type:"peage",amount:"",lieu:"",date:todayIso(),status:"manquant",img:null,ocr:false}}
 function openTicket(){tk=newTk();$("#tkFile").value="";fillTk();openSheet("sh-ticket")}
 function fillTk(){
-  $("#tkAmt").value=tk.amount;$("#tkLieu").value=tk.lieu;$("#tkDate").value=tk.date;
+  $("#tkAmt").value=tk.amount;$("#tkLieu").value=tk.lieu;$("#tkDate").min=monthStartIso();$("#tkDate").max=todayIso();$("#tkDate").value=tk.date;
   $("#scanZone").classList.remove("busy");
   $("#scanTxt").innerHTML=tk.status==="joint"?'Justificatif ajouté ✓<small>Touchez pour remplacer</small>':'Joindre une photo du ticket<small>Appareil photo / galerie</small>';
   var old=$("#scanZone").querySelector("img");if(old)old.remove();
