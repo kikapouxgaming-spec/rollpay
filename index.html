@@ -225,6 +225,7 @@ body.past .acts,body.past .row .del{display:none}
     <button class="act a3" onclick="openGas()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M7 8h4"/></svg><span>Essence proche</span></button>
   </section>
 
+  <div class="remind" id="nudge" hidden><span>Aucun trajet saisi aujourd’hui. Vous avez roulé ?</span><span style="display:flex;gap:2px"><button onclick="openTrip()">+ Trajet</button><button style="color:var(--mut)" onclick="RP.nudgeNo()">Non</button></span></div>
   <div class="remind" id="remind" hidden><span id="remindTxt"></span><button onclick="openDoc()">Fin de mois</button></div>
 
   <section class="hist">
@@ -501,7 +502,7 @@ function norm(s){return s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase()}
 var KEY="rollpay.v1",storageOK=true,FUELS=["gazole","e10","sp95","sp98","e85","gplc"];
 
 function load(){
-  var st={cv:5,fuel:"gazole",profile:{name:"",company:"",home:""},items:[],odo:null,odoMotif:"",tab:"quick",vt:"perso",ikMix:false,ev:false,kmPre:0,kmPreY:0,exp:{},ob:false};
+  var st={cv:5,fuel:"gazole",profile:{name:"",company:"",home:""},items:[],odo:null,odoMotif:"",tab:"quick",vt:"perso",ikMix:false,nudgeDay:"",ev:false,kmPre:0,kmPreY:0,exp:{},ob:false};
   try{
     localStorage.setItem(KEY+".t","1");localStorage.removeItem(KEY+".t");
     var raw=localStorage.getItem(KEY);
@@ -509,7 +510,7 @@ function load(){
       var o=JSON.parse(raw);
       if(o&&Array.isArray(o.items)&&RATES[o.cv]){
         st.cv=o.cv;st.ob=true;st.fuel=FUELS.indexOf(o.fuel)>-1?o.fuel:"gazole";
-        st.odo=typeof o.odo==="number"?o.odo:null;st.odoMotif=String(o.odoMotif||"");st.tab=o.tab==="odo"?"odo":"quick";st.vt=o.vt==="societe"?"societe":"perso";st.ikMix=o.ikMix===true;st.ev=o.ev===true;st.kmPre=typeof o.kmPre==="number"&&o.kmPre>=0?o.kmPre:0;st.kmPreY=typeof o.kmPreY==="number"?o.kmPreY:0;st.exp=(o.exp&&typeof o.exp==="object"&&!Array.isArray(o.exp))?o.exp:{};
+        st.odo=typeof o.odo==="number"?o.odo:null;st.odoMotif=String(o.odoMotif||"");st.tab=o.tab==="odo"?"odo":"quick";st.vt=o.vt==="societe"?"societe":"perso";st.ikMix=o.ikMix===true;st.ev=o.ev===true;st.nudgeDay=String(o.nudgeDay||"");st.kmPre=typeof o.kmPre==="number"&&o.kmPre>=0?o.kmPre:0;st.kmPreY=typeof o.kmPreY==="number"?o.kmPreY:0;st.exp=(o.exp&&typeof o.exp==="object"&&!Array.isArray(o.exp))?o.exp:{};
         st.profile={name:String(o.profile&&o.profile.name||""),company:String(o.profile&&o.profile.company||""),home:String(o.profile&&o.profile.home||"")};
         st.items=o.items.filter(function(i){return i&&typeof i.date==="string"&&typeof i.id==="number"});
       }
@@ -520,7 +521,7 @@ function load(){
 var S=load();
 var uid=S.items.reduce(function(m,i){return Math.max(m,i.id)},100);
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify({v:1,cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt,ikMix:S.ikMix,ev:S.ev,kmPre:S.kmPre,kmPreY:S.kmPreY,exp:S.exp,ob:S.ob}))}catch(e){storageOK=false}
+  try{localStorage.setItem(KEY,JSON.stringify({v:1,cv:S.cv,fuel:S.fuel,profile:S.profile,items:S.items,odo:S.odo,odoMotif:S.odoMotif,tab:S.tab,vt:S.vt,ikMix:S.ikMix,nudgeDay:S.nudgeDay,ev:S.ev,kmPre:S.kmPre,kmPreY:S.kmPreY,exp:S.exp,ob:S.ob}))}catch(e){storageOK=false}
 }
 function mkey(y,m){return y+"-"+String(m+1).padStart(2,"0")}
 function isPast(){return Y!==CY||M!==CM}
@@ -660,7 +661,11 @@ function repeatItem(id){
     render();if($("#sh-gas").classList.contains("on"))renderGas()});
 }
 function markExp(){var l=cur().length;if(l){S.exp[mkey(Y,M)]=l;save();paintRemind()}}
+function nudgeNo(){S.nudgeDay=todayIso();save();paintRemind()}
 function paintRemind(){
+  var dow=NOW.getDay(),t=todayIso();
+  var nd=!isPast()&&S.ob&&dow>=1&&dow<=5&&NOW.getHours()>=12&&S.items.length>0&&S.nudgeDay!==t&&!S.items.some(function(i){return i.kind!=="ticket"&&i.date===t});
+  $("#nudge").hidden=!nd;
   var n=cur().length,e=S.exp[mkey(Y,M)];
   var on=!isPast()&&NOW.getDate()>=25&&n>0&&e!==n;
   $("#remind").hidden=!on;
@@ -1100,7 +1105,7 @@ $("#tkFile").addEventListener("change",function(e){
   var url=null;try{url=URL.createObjectURL(f)}catch(x){}
   attachPhoto(url);
 });
-window.monthStep=monthStep;window.goCurrent=goCurrent;window.locate=locate;window.addManualDetour=addManualDetour;window.exportCsv=exportCsv;window.RP={setEv:setEv,setPre:setPre,repeat:repeatItem,setIkMix:setIkMix,start:start,exportData:exportData,copyData:copyData,wipe:wipe,setVt:setVt,del:del,setCv:setCv,addDetour:addDetour,pf:pf};
+window.monthStep=monthStep;window.goCurrent=goCurrent;window.locate=locate;window.addManualDetour=addManualDetour;window.exportCsv=exportCsv;window.RP={nudgeNo:nudgeNo,setEv:setEv,setPre:setPre,repeat:repeatItem,setIkMix:setIkMix,start:start,exportData:exportData,copyData:copyData,wipe:wipe,setVt:setVt,del:del,setCv:setCv,addDetour:addDetour,pf:pf};
 window.openSheet=openSheet;window.closeSheets=closeSheets;window.openTrip=openTrip;window.setTripTab=setTripTab;window.odChange=odChange;window.odFmt=odFmt;window.odMotif=odMotif;window.odMotifTyped=odMotifTyped;window.addOdo=addOdo;window.openTicket=openTicket;window.openGas=openGas;
 window.tripInput=tripInput;window.fillTrip=fillTrip;window.setRt=setRt;window.stepKm=stepKm;window.kmTyped=kmTyped;window.addTrip=addTrip;
 window.setUsage=setUsage;window.setTkUsage=setTkUsage;window.setTkType=setTkType;window.setTkStatus=setTkStatus;window.tkChange=tkChange;window.addTicket=addTicket;
