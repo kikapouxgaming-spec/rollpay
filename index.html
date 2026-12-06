@@ -186,6 +186,11 @@ body.past .acts,body.past .row .del{display:none}
 .instbtn[hidden]{display:none}
 .iosb{color:var(--acc);font-size:12px;font-weight:700;margin-top:6px;padding:6px 10px;border:1px solid var(--line);border-radius:99px}
 .iosb[hidden]{display:none}
+.row .m,.row .v{cursor:pointer}
+.hint{font-size:12px;color:var(--mut);margin:-4px 0 8px}
+body.past .hint{display:none}
+#sh-edit [hidden]{display:none}
+#sh-edit .del2{width:100%;height:48px;margin-top:10px;border-radius:14px;color:var(--red);border:1px solid #4a2a30;font-weight:700}
 .daterow{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
 .daterow button{height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--line);color:var(--mut);font-size:13px;font-weight:600}
 .daterow button.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
@@ -236,6 +241,7 @@ body.past .acts,body.past .row .del{display:none}
 
   <section class="hist">
     <h2>Historique du mois <small id="cnt"></small></h2>
+    <p class="hint">Touchez une ligne pour la modifier.</p>
     <div id="list"></div>
   </section>
   <p class="foot"><span id="storeNote"></span><br><span id="installTxt"></span><br><button class="iosb" id="iosBtn" hidden onclick="openIosHelp()">Aide iPhone : mettre sur l’écran d’accueil</button><br><button class="link" onclick="openSheet('sh-data')">Paramètres &amp; données</button></p>
@@ -387,6 +393,36 @@ body.past .acts,body.past .row .del{display:none}
 </div>
 
 <!-- Ticket -->
+<div class="sheet" id="sh-edit" role="dialog" aria-label="Modifier la ligne">
+  <div class="grab"></div>
+  <h3>Modifier la ligne <button onclick="closeSheets()">Fermer</button></h3>
+  <div class="lbl">Date</div><input id="edDate" class="big" type="date">
+  <div class="seg" id="edUsage" style="margin-top:12px"><button data-u="pro" onclick="edUse('pro')">Pro</button><button data-u="perso" onclick="edUse('perso')">Perso</button></div>
+  <div id="edTrip" hidden>
+    <div class="lbl">Départ</div><input id="edFrom" class="big" autocomplete="off">
+    <div class="lbl">Arrivée</div><input id="edTo" class="big" autocomplete="off">
+    <div class="seg" style="margin-top:12px"><button id="edAS" onclick="edRt(false)">Aller simple</button><button id="edAR" onclick="edRt(true)">Aller-retour</button></div>
+    <div class="lbl">Distance aller (km)</div><input id="edKm" class="big" type="text" inputmode="decimal">
+    <div class="lbl">Motif</div><input id="edMotif" class="big" autocomplete="off">
+  </div>
+  <div id="edOdo" hidden>
+    <div class="lbl">Compteur départ</div><input id="edStart" class="big" type="text" inputmode="numeric">
+    <div class="lbl">Compteur arrivée</div><input id="edEnd" class="big" type="text" inputmode="numeric">
+    <div class="lbl">Motif</div><input id="edMotif2" class="big" autocomplete="off">
+  </div>
+  <div id="edDet" hidden>
+    <div class="lbl">Détour (km)</div><input id="edDKm" class="big" type="text" inputmode="decimal">
+    <div class="lbl">Station</div><input id="edStation" class="big" autocomplete="off">
+  </div>
+  <div id="edTk" hidden>
+    <div class="seg" style="margin-top:12px"><button id="edPeage" onclick="edType('peage')">Péage</button><button id="edPark" onclick="edType('parking')">Stationnement</button></div>
+    <div class="lbl">Montant (€)</div><input id="edAmt" class="big" type="text" inputmode="decimal">
+    <div class="lbl">Lieu</div><input id="edLieu" class="big" autocomplete="off">
+  </div>
+  <p class="note" id="edErr" style="color:var(--red)" hidden></p>
+  <button class="cta" onclick="saveEdit()">Enregistrer</button>
+  <button class="del2" onclick="edDel()">Supprimer cette ligne</button>
+</div>
 <div class="sheet" id="sh-ticket" role="dialog" aria-label="Ajouter un ticket">
   <div class="grab"></div>
   <h3>+ Ticket <button onclick="closeSheets()">Fermer</button></h3>
@@ -658,7 +694,7 @@ function rowHtml(i){
   else if(i.kind==="trip"){cls="trip";title=esc(routeOf(i)||(usageOf(i)==="perso"?"Trajet perso":"Trajet pro"))+(i.rt?" · A/R":"");sub=fdate(i.date)+" · "+esc(motifOf(i))+uchip(i);v1=kmf(i.km)+" km";v2=ikTxt(i)}
   else if(i.kind==="detour"){cls="detour";title="Détour essence";sub=fdate(i.date)+" · "+esc(i.station)+uchip(i);v1="+"+kmf(i.km)+" km";v2=ikTxt(i)}
   else{cls=i.type;title=(i.type==="peage"?"Péage":"Stationnement")+(i.lieu?" · "+esc(i.lieu):"");sub=fdate(i.date)+' · <span class="chip '+i.status+'">'+STATUS[i.status]+"</span>"+uchip(i);v1=eur(i.amount)}
-  return '<div class="row '+cls+'"><div class="ico">'+ICONS[cls]+'</div><div class="m"><b>'+title+"</b><small>"+sub+'</small></div><div class="v"><b>'+v1+"</b>"+v2+'</div>'+(i.kind==="ticket"?"":'<button class="rep" aria-label="Répéter cette ligne" onclick="RP.repeat('+i.id+')">Répéter</button>')+'<button class="del" aria-label="Supprimer" onclick="RP.del('+i.id+')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>';
+  return '<div class="row '+cls+'"><div class="ico">'+ICONS[cls]+'</div><div class="m" onclick="RP.edit('+i.id+')"><b>'+title+"</b><small>"+sub+'</small></div><div class="v" onclick="RP.edit('+i.id+')"><b>'+v1+"</b>"+v2+'</div>'+(i.kind==="ticket"?"":'<button class="rep" aria-label="Répéter cette ligne" onclick="RP.repeat('+i.id+')">Répéter</button>')+'<button class="del" aria-label="Supprimer" onclick="RP.del('+i.id+')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>';
 }
 
 /* ---------- sheets / toast ---------- */
@@ -677,6 +713,45 @@ function del(id){
   var it=S.items.splice(idx,1)[0];render();if($("#sh-gas").classList.contains("on"))renderGas();
   toast("Ligne supprimée","Annuler",function(){S.items.push(it);render();if($("#sh-gas").classList.contains("on"))renderGas()});
 }
+var EID=null,ED={};
+function num(v){var n=parseFloat(String(v).replace(",",".").replace(/[^0-9.]/g,""));return isNaN(n)?0:n}
+function editItem(id){
+  if(isPast())return;
+  var it=S.items.filter(function(i){return i.id===id})[0];if(!it)return;
+  EID=id;ED={usage:usageOf(it),rt:!!it.rt,type:it.type};
+  var k=it.kind,d=$("#edDate");d.min=it.date.slice(0,7)+"-01";d.max=(it.date.slice(0,7)===todayIso().slice(0,7))?todayIso():new Date(+it.date.slice(0,4),+it.date.slice(5,7),0).getFullYear()+"-"+it.date.slice(5,7)+"-"+String(new Date(+it.date.slice(0,4),+it.date.slice(5,7),0).getDate()).padStart(2,"0");d.value=it.date;
+  $("#edTrip").hidden=k!=="trip";$("#edOdo").hidden=k!=="odo";$("#edDet").hidden=k!=="detour";$("#edTk").hidden=k!=="ticket";$("#edErr").hidden=true;
+  if(k==="trip"){$("#edFrom").value=it.from||"";$("#edTo").value=it.to||"";$("#edKm").value=String(it.rt?it.km/2:it.km).replace(".",",");$("#edMotif").value=it.motif||""}
+  if(k==="odo"){$("#edStart").value=nf(it.start,0);$("#edEnd").value=nf(it.end,0);$("#edMotif2").value=it.motif||""}
+  if(k==="detour"){$("#edDKm").value=String(it.km).replace(".",",");$("#edStation").value=it.station||""}
+  if(k==="ticket"){$("#edAmt").value=String(it.amount).replace(".",",");$("#edLieu").value=it.lieu||""}
+  paintEd();openSheet("sh-edit");
+}
+function paintEd(){
+  document.querySelectorAll("#edUsage button").forEach(function(b){b.classList.toggle("on",b.dataset.u===ED.usage)});
+  $("#edAS").classList.toggle("on",!ED.rt);$("#edAR").classList.toggle("on",!!ED.rt);
+  $("#edPeage").classList.toggle("on",ED.type==="peage");$("#edPark").classList.toggle("on",ED.type==="parking");
+}
+function edUse(u){ED.usage=u;paintEd()}
+function edRt(v){ED.rt=v;paintEd()}
+function edType(t){ED.type=t;paintEd()}
+function edErr(m){var e=$("#edErr");e.textContent=m;e.hidden=false}
+function saveEdit(){
+  var it=S.items.filter(function(i){return i.id===EID})[0];if(!it)return closeSheets();
+  var date=$("#edDate").value;if(!date||date<$("#edDate").min||date>$("#edDate").max)return edErr("Date invalide pour ce mois.");
+  var n=JSON.parse(JSON.stringify(it));n.date=date;n.usage=ED.usage;
+  if(it.kind==="trip"){var b=num($("#edKm").value);if(!(b>0))return edErr("Indiquez la distance en km.");
+    n.from=$("#edFrom").value.trim();n.to=$("#edTo").value.trim();n.rt=ED.rt;n.km=Math.round(b*(ED.rt?2:1)*10)/10;n.motif=$("#edMotif").value.trim()||n.motif||"Déplacement pro"}
+  else if(it.kind==="odo"){var a=num($("#edStart").value.replace(/\s/g,"")),e=num($("#edEnd").value.replace(/\s/g,""));if(!(e>a))return edErr("L’arrivée doit être supérieure au départ.");
+    n.start=a;n.end=e;n.km=Math.round((e-a)*10)/10;n.motif=$("#edMotif2").value.trim()||n.motif}
+  else if(it.kind==="detour"){var k=num($("#edDKm").value);if(!(k>0))return edErr("Indiquez le détour en km.");n.km=Math.round(k*10)/10;n.station=$("#edStation").value.trim()||n.station}
+  else{var m=num($("#edAmt").value);if(!(m>0))return edErr("Indiquez le montant.");n.amount=Math.round(m*100)/100;n.type=ED.type||n.type;n.lieu=$("#edLieu").value.trim()}
+  var idx=S.items.indexOf(it);S.items[idx]=n;
+  closeSheets();render();if($("#sh-gas").classList.contains("on"))renderGas();
+  toast("Ligne modifiée","Annuler",function(){S.items[S.items.indexOf(n)]=it;render()});
+}
+function edDel(){var id=EID;closeSheets();del(id)}
+window.edUse=edUse;window.edRt=edRt;window.edType=edType;window.saveEdit=saveEdit;window.edDel=edDel;
 function repeatItem(id){
   var src=S.items.filter(function(i){return i.id===id})[0];if(!src||src.kind==="ticket")return;
   var prevOdo=S.odo,it=JSON.parse(JSON.stringify(src));
@@ -1178,7 +1253,7 @@ $("#tkFile").addEventListener("change",function(e){
   var url=null;try{url=URL.createObjectURL(f)}catch(x){}
   attachPhoto(url);
 });
-window.monthStep=monthStep;window.goCurrent=goCurrent;window.locate=locate;window.addManualDetour=addManualDetour;window.exportCsv=exportCsv;window.RP={setFr:setFr,setRc:setRc,nudgeNo:nudgeNo,setEv:setEv,setPre:setPre,repeat:repeatItem,setIkMix:setIkMix,start:start,exportData:exportData,copyData:copyData,wipe:wipe,setVt:setVt,del:del,setCv:setCv,addDetour:addDetour,pf:pf};
+window.monthStep=monthStep;window.goCurrent=goCurrent;window.locate=locate;window.addManualDetour=addManualDetour;window.exportCsv=exportCsv;window.RP={edit:editItem,setFr:setFr,setRc:setRc,nudgeNo:nudgeNo,setEv:setEv,setPre:setPre,repeat:repeatItem,setIkMix:setIkMix,start:start,exportData:exportData,copyData:copyData,wipe:wipe,setVt:setVt,del:del,setCv:setCv,addDetour:addDetour,pf:pf};
 window.openSheet=openSheet;window.closeSheets=closeSheets;window.openTrip=openTrip;window.setTripTab=setTripTab;window.odChange=odChange;window.odFmt=odFmt;window.odMotif=odMotif;window.odMotifTyped=odMotifTyped;window.addOdo=addOdo;window.openTicket=openTicket;window.openGas=openGas;
 window.tripInput=tripInput;window.fillTrip=fillTrip;window.setRt=setRt;window.stepKm=stepKm;window.kmTyped=kmTyped;window.addTrip=addTrip;
 window.setUsage=setUsage;window.setTkUsage=setTkUsage;window.setTkType=setTkType;window.setTkStatus=setTkStatus;window.tkChange=tkChange;window.addTicket=addTicket;
