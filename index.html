@@ -184,6 +184,13 @@ body.soc .tot{display:none}
 body.past .acts,body.past .row .del{display:none}
 .instbtn{margin-left:8px;padding:6px 12px;border-radius:99px;background:var(--acc);color:var(--acc-ink);font-size:12px;font-weight:700}
 .instbtn[hidden]{display:none}
+.iosb{color:var(--acc);font-size:12px;font-weight:700;margin-top:6px;padding:6px 10px;border:1px solid var(--line);border-radius:99px}
+.iosb[hidden]{display:none}
+.ist{display:flex;gap:12px;align-items:flex-start;margin:12px 0;padding:14px;background:var(--card2);border:1px solid var(--line);border-radius:14px}
+.ist .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--acc-ink);font-weight:800;display:grid;place-items:center;font-size:14px}
+.ist p{margin:0;font-size:14px;line-height:1.5}
+.ist svg{width:22px;height:22px;vertical-align:-6px;margin:0 2px;color:var(--acc)}
+.ist .cta{margin-top:10px}
 </style>
 
 <div class="app" id="app">
@@ -224,7 +231,7 @@ body.past .acts,body.past .row .del{display:none}
     <h2>Historique du mois <small id="cnt"></small></h2>
     <div id="list"></div>
   </section>
-  <p class="foot"><span id="storeNote"></span><br><span id="installTxt"></span><br><button class="link" onclick="openSheet('sh-data')">Paramètres &amp; données</button></p>
+  <p class="foot"><span id="storeNote"></span><br><span id="installTxt"></span><br><button class="iosb" id="iosBtn" hidden onclick="openIosHelp()">Aide iPhone : mettre sur l’écran d’accueil</button><br><button class="link" onclick="openSheet('sh-data')">Paramètres &amp; données</button></p>
 </div>
 
 <div class="bar"><button onclick="openDoc()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span id="barLbl">Fin de mois · Remboursement employé</span></button></div>
@@ -272,6 +279,13 @@ body.past .acts,body.past .row .del{display:none}
 </div>
 
 <!-- Paramètres & données -->
+<div class="sheet" id="sh-ios" role="dialog" aria-label="Aide iPhone">
+  <div class="grab"></div>
+  <h3>Mettre RollPay sur l’écran d’accueil <button onclick="closeSheets()">Fermer</button></h3>
+  <div class="ist" id="iosStep1"><span class="n">1</span><div><p id="iosS1Txt"></p><button class="cta" id="iosCopy" onclick="copyLink()">Copier le lien</button></div></div>
+  <div class="ist"><span class="n">2</span><p>Dans Safari, touchez <b>Partager</b> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2h-1"/><path d="M12 15V3M8.5 6.5L12 3l3.5 3.5"/></svg> (carré avec une flèche vers le haut).<br>Puis <b>Sur l’écran d’accueil</b> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg> et enfin <b>Ajouter</b>.</p></div>
+  <p class="note">Gardez toujours cette icône sur votre écran d’accueil : vos trajets restent enregistrés sur cet iPhone.</p>
+</div>
 <div class="sheet" id="sh-data" role="dialog" aria-label="Paramètres et données">
   <div class="grab"></div>
   <h3>Paramètres &amp; données <button onclick="closeSheets()">Fermer</button></h3>
@@ -1053,10 +1067,24 @@ var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="M
 function isStandalone(){return(window.matchMedia&&window.matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true}
 function paintInstall(){
   var btn=$("#installBtn"),txt=$("#installTxt");
+  $("#iosBtn").hidden=!(isIOS&&!isStandalone());
   if(isStandalone()){btn.hidden=true;txt.textContent="";return}
   btn.hidden=!deferred;
   txt.textContent=deferred?"":inFrame?"Aperçu intégré : ouvrez RollPay dans son propre onglet pour l’installer.":isIOS?"Installer : Partager → « Sur l’écran d’accueil ».":"Installer : menu du navigateur → « Installer l’application » ou « Ajouter à l’écran d’accueil ».";
 }
+var notSafari=/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo|FBAN|FBAV|Instagram|Line\/|MicroMessenger|Snapchat|LinkedIn|Twitter/.test(navigator.userAgent)||!/Safari\//.test(navigator.userAgent);
+function openIosHelp(){
+  var need=notSafari||inFrame;
+  $("#iosStep1").hidden=!need;
+  $("#iosS1Txt").textContent=inFrame?"Vous êtes dans un aperçu intégré. Copiez le lien, ouvrez Safari et collez-le dans la barre d’adresse.":"Cette page n’est pas ouverte dans Safari. Copiez le lien, ouvrez Safari et collez-le dans la barre d’adresse.";
+  $("#iosCopy").textContent="Copier le lien";openSheet("sh-ios");
+}
+function copyLink(){
+  var u=location.href.split("#")[0],b=$("#iosCopy"),ok=function(){b.textContent="Lien copié ✓"},ko=function(){b.textContent="Copie impossible : maintenez le lien dans la barre d’adresse"};
+  var fb=function(){try{var t=document.createElement("textarea");t.value=u;t.style.cssText="position:fixed;opacity:0";document.body.appendChild(t);t.select();t.setSelectionRange(0,9999);var r=document.execCommand("copy");t.remove();r?ok():ko()}catch(e){ko()}};
+  try{navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(u).then(ok,fb):fb()}catch(e){fb()}
+}
+window.openIosHelp=openIosHelp;window.copyLink=copyLink;
 function installApp(){
   if(!deferred)return;
   try{deferred.prompt();deferred.userChoice.then(function(){deferred=null;paintInstall()},function(){})}catch(e){deferred=null;paintInstall()}
