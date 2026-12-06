@@ -632,7 +632,7 @@ function render(){
   $("#vehSub").textContent=S.profile.name||"Mon véhicule";
   $("#vehRate").textContent=mix?nf(tierRate(cn),3)+" €/km":soc?(S.odo!=null?nf(S.odo,0)+" km":"Pro / Perso"):nf(tierRate(cn),3)+" €/km";
   var allKm=t.km+t.perso;
-  $("#ikSub").textContent=soc?(allKm?Math.round(t.km/allKm*100)+" % Pro · "+(100-Math.round(t.km/allKm*100))+" % Perso":"Aucun km ce mois"):((t.perso?kmf(t.perso)+" km Perso non remboursés · ":"")+(t.fran>0?nf(t.fran,1)+" km de franchise · ":"")+"cumul "+Y+" : "+nf(cn,0)+" km");
+  $("#ikSub").textContent=soc?(allKm?Math.round(t.km/allKm*100)+" % Pro · "+(100-Math.round(t.km/allKm*100))+" % Perso":"Aucun km ce mois"):((t.perso?kmf(t.perso)+" km Perso non remboursés · ":"")+(t.fran>0?"franchise −"+nf(t.fran,1)+" km → "+nf(t.km-t.fran,1)+" km remboursés · ":"")+"cumul "+Y+" : "+nf(cn,0)+" km");
   $("#barPro").style.width=(allKm?t.km/allKm*100:0)+"%";
   tween("#kmBig","km",t.km,function(v){return nf(v,Math.abs(t.km%1)>0.001?1:0)});
   if(soc)tween("#ikV","ik",t.perso,function(v){return nf(v,0)+" km"});else tween("#ikV","ik",t.ik,eur);
@@ -640,7 +640,7 @@ function render(){
   tween("#totV","tot",t.tot,eur);
   var wm=t.bad?("⚠ "+t.bad+" justificatif"+(t.bad>1?"s":"")+" à vérifier"):"";
   $("#warnV").textContent=soc?"":wm;$("#warnS").textContent=soc?wm:"";
-  $("#totSub").textContent=mix?"dont IK Pro "+eur(t.ik)+" · frais annexes "+eur(t.ann)+(t.fran>0?" · franchise "+nf(t.fran,1)+" km":""):"";
+  $("#totSub").textContent=mix?"dont IK Pro "+eur(t.ik)+" · frais annexes "+eur(t.ann)+(t.fran>0?" · franchise −"+nf(t.fran,1)+" km ("+nf(t.km-t.fran,1)+" km remboursés)":""):"";
   var list=cur().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id});
   $("#cnt").textContent=list.length+" ligne"+(list.length>1?"s":"");
   var old=S.items.length-list.length;
@@ -651,7 +651,7 @@ function render(){
 function odoRange(i){return nf(i.start,0)+" → "+nf(i.end,0)+" km"}
 function motifOf(i){var m=i.motif||"";if(usageOf(i)==="perso"){if(!m||m==="Tournée")return"Trajet perso";if(m==="Déplacement pro")return"Déplacement perso"}return m||(i.kind==="odo"?"Tournée":"")}
 function uchip(i){var u=usageOf(i);return true?' <span class="chip '+u+'">'+(u==="pro"?"Pro":"Perso")+"</span>":""}
-function ikTxt(i){return(!showIk()||usageOf(i)==="perso")?"":eur(ikRow(i))}
+function ikTxt(i){if(!showIk()||usageOf(i)==="perso")return"";var d=proKm(i)-effKm(i);return eur(ikRow(i))+(d>0?" · −"+nf(d,1)+" km franchise":"")}
 function rowHtml(i){
   var cls,title,sub,v1,v2="";
   if(i.kind==="odo"){cls="trip";title=esc(motifOf(i));sub=fdate(i.date)+" · "+odoRange(i)+uchip(i);v1="+"+kmf(i.km)+" km";v2=ikTxt(i)}
@@ -715,6 +715,7 @@ function exportCsv(){
     rows.push(r);
   });
   var t=totals(),T=["TOTAL Pro","","","","Pro",csvNum(t.km,1)];if(ik)T.push(csvNum(t.ik,2));T.push(csvNum(t.ann,2),"");rows.push(T);
+  if(ik&&t.fran>0)rows.push(["Franchise employeur (km non remboursés)","","","","Pro",csvNum(-t.fran,1),"","",""],["Km Pro remboursables","","","","Pro",csvNum(t.km-t.fran,1),csvNum(t.ik,2),"",""]);
   rows.push(["TOTAL Perso (non remboursé)","","","","Perso",csvNum(t.perso,1)].concat(ik?[""]:[],["",""]));
   if(ik)rows.push(["TOTAL À REMBOURSER","","","","","",csvNum(t.tot,2),"",""]);
   var txt="\uFEFF"+rows.map(function(r){return r.map(csvCell).join(";")}).join("\r\n")+"\r\n";
@@ -1102,7 +1103,7 @@ function openDocSoc(){
    "<h2>Détail des tournées Pro</h2><table><tr><th>Date</th><th>Tournée</th><th>Compteur</th><th class=\"r\">Km Pro</th></tr>"+tr+'<tr class="tt"><td colspan="3">Total km Pro</td><td class="r">'+kmf(pro)+" km</td></tr></table>"+
    "<h2>Frais annexes Pro (péages, stationnement)</h2><table><tr><th>Date</th><th>Nature</th><th>Justificatif</th><th class=\"r\">Montant</th></tr>"+tx+'<tr class="tt"><td colspan="3">Total frais annexes</td><td class="r">'+eur(t.ann)+"</td></tr></table>"+
    (d.persoTix?'<p style="font-size:12px;color:#5b6878;margin:6px 0 0">'+d.persoTix+" ticket"+(d.persoTix>1?"s":"")+" Perso exclu"+(d.persoTix>1?"s":"")+" du remboursement.</p>":"")+
-   '<div class="sum"><div><span>Km Pro</span><span>'+kmf(pro)+" km</span></div><div><span>Km Perso</span><span>"+kmf(perso)+' km</span></div>'+(S.ikMix?'<div><span>Indemnités kilométriques ('+kmf(pro)+' km Pro · barème annuel cumulé)</span><span>'+eur(t.ik)+"</span></div><div><span>Frais annexes Pro</span><span>"+eur(t.ann)+'</span></div><div class="g"><span>Total à rembourser</span><span>'+eur(t.tot)+"</span></div>":'<div class="g"><span>Frais annexes à rembourser</span><span>'+eur(t.ann)+"</span></div>")+'</div>'+al+
+   '<div class="sum"><div><span>Km Pro</span><span>'+kmf(pro)+" km</span></div><div><span>Km Perso</span><span>"+kmf(perso)+' km</span></div>'+(S.ikMix?(t.fran>0?'<div><span>Franchise employeur ('+nf(frKm(),0)+' km par jour, non remboursés)</span><span>−'+nf(t.fran,1)+' km</span></div>':'')+'<div><span>Indemnités kilométriques ('+nf(pro-t.fran,1)+' km Pro remboursables)</span><span>'+eur(t.ik)+"</span></div><div><span>Frais annexes Pro</span><span>"+eur(t.ann)+'</span></div><div class="g"><span>Total à rembourser</span><span>'+eur(t.tot)+"</span></div>":'<div class="g"><span>Frais annexes à rembourser</span><span>'+eur(t.ann)+"</span></div>")+'</div>'+al+
    '<div class="sig"><div>Signature du salarié</div><div>Validation employeur</div></div>';
   $("#doc").hidden=false;$("#docbar").hidden=false;$("#doc").scrollTop=0;document.body.style.overflow="hidden";
 }
@@ -1112,7 +1113,7 @@ function copySoc(){
   d.trips.forEach(function(i){var a=odoStartOf(i),b=odoEndOf(i);L.push(fdate(i.date)+"  "+tripLbl(i)+(a!=null&&b!=null?"  ("+nf(a,0)+" → "+nf(b,0)+")":"")+"  "+kmf(i.km)+" km")});
   L.push("Total km Pro : "+kmf(t.km)+" km ("+pctOf(t.km,d.persoKm)+")","Total km Perso : "+kmf(d.persoKm)+" km ("+pctOf(d.persoKm,t.km)+")","","FRAIS ANNEXES PRO");
   d.tix.forEach(function(i){L.push(fdate(i.date)+"  "+(i.type==="peage"?"Péage":"Stationnement")+" "+(i.lieu||"")+"  "+eur(i.amount)+"  ["+STATUS[i.status]+"]")});
-  if(S.ikMix)L.push("","INDEMNITÉS KILOMÉTRIQUES (km Pro) : "+eur(t.ik),cumNote(),"FRAIS ANNEXES PRO : "+eur(t.ann),"TOTAL À REMBOURSER : "+eur(t.tot));else L.push("","FRAIS ANNEXES À REMBOURSER : "+eur(t.ann));
+  if(S.ikMix)L.push("",(t.fran>0?"FRANCHISE EMPLOYEUR : −"+nf(t.fran,1)+" km (km Pro remboursables : "+nf(t.km-t.fran,1)+" km)":""),"INDEMNITÉS KILOMÉTRIQUES (km Pro) : "+eur(t.ik),cumNote(),"FRAIS ANNEXES PRO : "+eur(t.ann),"TOTAL À REMBOURSER : "+eur(t.tot));else L.push("","FRAIS ANNEXES À REMBOURSER : "+eur(t.ann));
   try{navigator.clipboard.writeText(L.join("\n")).then(function(){toast("Relevé copié")},function(){toast("Copie impossible ici")})}catch(e){toast("Copie impossible ici")}
 }
 function openDoc(){
@@ -1129,9 +1130,9 @@ function openDoc(){
   $("#paper").innerHTML=
    (S.profile.company?'<div class="co">'+esc(S.profile.company)+"</div>":"")+"<h1>Note de frais · "+MONTHS[M]+" "+Y+'</h1><p class="sub">Frais kilométriques et dépenses annexes</p>'+
    '<div class="meta"><div><span>Salarié</span>'+esc(S.profile.name||"—")+"</div><div><span>Entreprise</span>"+esc(S.profile.company||"—")+"</div><div><span>Véhicule</span>"+(S.cv===7?"7 CV et +":S.cv+" CV")+"</div><div><span>Barème IK</span>"+barLbl()+"</div><div><span>Période</span>01/"+String(M+1).padStart(2,"0")+" au "+new Date(Y,M+1,0).getDate()+"/"+String(M+1).padStart(2,"0")+"/"+Y+"</div><div><span>Établie le</span>"+fdate(todayIso())+"/"+NOW.getFullYear()+"</div></div>"+
-   "<h2>Trajets · indemnités kilométriques</h2><table><tr><th>Date</th><th>Trajet</th><th class=\"r\">Km</th><th class=\"r\">IK</th></tr>"+tr+'<tr class="tt"><td colspan="2">Total</td><td class="r">'+kmf(t.km)+' km</td><td class="r">'+eur(t.ik)+"</td></tr></table>"+
+   "<h2>Trajets · indemnités kilométriques</h2><table><tr><th>Date</th><th>Trajet</th><th class=\"r\">Km</th><th class=\"r\">IK</th></tr>"+tr+'<tr class="tt"><td colspan="2">Total</td><td class="r">'+kmf(t.km)+' km</td><td class="r">'+eur(t.ik)+"</td></tr>"+(t.fran>0?'<tr><td colspan="2">Franchise employeur ('+nf(frKm(),0)+' km par jour, non remboursés)</td><td class="r">−'+nf(t.fran,1)+' km</td><td></td></tr><tr class="tt"><td colspan="2">Km remboursables</td><td class="r">'+nf(t.km-t.fran,1)+' km</td><td class="r">'+eur(t.ik)+"</td></tr>":"")+"</table>"+
    "<h2>Péages et stationnement</h2><table><tr><th>Date</th><th>Nature</th><th>Justificatif</th><th class=\"r\">Montant</th></tr>"+tx+'<tr class="tt"><td colspan="3">Total</td><td class="r">'+eur(t.ann)+"</td></tr></table>"+
-   '<div class="sum"><div><span>Indemnités kilométriques ('+kmf(t.km)+' km)</span><span>'+eur(t.ik)+"</span></div><div><span>Péages</span><span>"+eur(d.pe)+"</span></div><div><span>Stationnement</span><span>"+eur(d.pa)+'</span></div><div class="g"><span>Total à rembourser</span><span>'+eur(t.tot)+"</span></div></div>"+al+
+   '<div class="sum"><div><span>Indemnités kilométriques ('+nf(t.km-t.fran,1)+' km remboursables'+(t.fran>0?', franchise −'+nf(t.fran,1)+' km':'')+')</span><span>'+eur(t.ik)+"</span></div><div><span>Péages</span><span>"+eur(d.pe)+"</span></div><div><span>Stationnement</span><span>"+eur(d.pa)+'</span></div><div class="g"><span>Total à rembourser</span><span>'+eur(t.tot)+"</span></div></div>"+al+
    '<div class="sig"><div>Signature du salarié</div><div>Validation employeur</div></div>';
   $("#doc").hidden=false;$("#docbar").hidden=false;$("#doc").scrollTop=0;document.body.style.overflow="hidden";
 }
@@ -1142,7 +1143,7 @@ function copyDoc(){
   var d=docData(),t=d.t,L=[];
   L.push("NOTE DE FRAIS – "+MONTHS[M]+" "+Y,(S.profile.company||"")+(S.profile.name?" · "+S.profile.name:""),"Véhicule : "+S.cv+" CV · barème "+barLbl(),"","TRAJETS");
   d.trips.forEach(function(i){L.push(fdate(i.date)+"  "+(i.kind==="odo"?(i.motif||"Tournée")+" · compteur "+odoRange(i):i.kind==="detour"?"Détour "+i.station:routeOf(i)+(i.rt?" (A/R)":"")+(i.kind==="odo"?"":" ["+i.motif+"]"))+"  "+kmf(i.km)+" km  "+eur(ikRow(i)))});
-  L.push("Total : "+kmf(t.km)+" km · "+eur(t.ik),cumNote(),"","PÉAGES / STATIONNEMENT");
+  L.push("Total : "+kmf(t.km)+" km · "+eur(t.ik),(t.fran>0?"Franchise employeur : −"+nf(t.fran,1)+" km · km remboursables : "+nf(t.km-t.fran,1)+" km":""),cumNote(),"","PÉAGES / STATIONNEMENT");
   d.tix.forEach(function(i){L.push(fdate(i.date)+"  "+(i.type==="peage"?"Péage":"Stationnement")+" "+(i.lieu||"")+"  "+eur(i.amount)+"  ["+STATUS[i.status]+"]")});
   L.push("Total : "+eur(t.ann),"","TOTAL À REMBOURSER : "+eur(t.tot));
   var txt=L.join("\n");
