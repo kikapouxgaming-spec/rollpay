@@ -596,7 +596,7 @@ function r2(x){return Math.round(x*100)/100}
 function proKm(i){return(i.kind!=="ticket"&&usageOf(i)!=="perso")?i.km:0}
 function preKm(y){return S.kmPreY===y?(S.kmPre||0):0}
 var IKM=null,EFM=null;
-function frKm(){return S.fr>0?S.fr:0}
+function frKm(){return(showIk()&&S.fr>0)?S.fr:0}
 function sortedPro(){return S.items.filter(function(i){return proKm(i)>0}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id})}
 function ikPrep(){
   if(IKM)return;
@@ -661,22 +661,22 @@ function render(){
   var soc=isSoc(),mix=soc&&!!S.ikMix;document.body.classList.toggle("soc",soc);document.body.classList.toggle("ikmix",mix);
   $("#vehCv").textContent=soc?(mix?"Mixte · "+(S.cv===7?"7 CV et +":S.cv+" CV"):"Véhicule mixte"):(S.cv===7?"7 CV et +":S.cv+" CV");
   var cn=cumThrough(Y,M);$("#rateLbl").textContent=soc?(mix?(rc()?"Taux employeur":"Taux IK Pro · tr. "+tierOf(cn)):"Compteur"):(rc()?"Taux employeur":"Taux IK · tranche "+tierOf(cn));
-  $("#heroLbl").textContent=soc?"Km Pro du mois":"Cumul du mois";
+  $("#heroLbl").textContent=soc?(t.fran>0?"Km Pro remboursables":"Km Pro du mois"):(t.fran>0?"Km remboursables du mois":"Cumul du mois");
   $("#l1").textContent=soc?"Km Perso du mois":"IK estimées";
   $("#l2").textContent=soc?"Frais annexes à rembourser":"Frais annexes";
   $("#barLbl").textContent=soc?"Fin de mois · Relevé Pro / Perso":"Fin de mois · Remboursement employé";
   $("#vehSub").textContent=S.profile.name||"Mon véhicule";
   $("#vehRate").textContent=mix?nf(tierRate(cn),3)+" €/km":soc?(S.odo!=null?nf(S.odo,0)+" km":"Pro / Perso"):nf(tierRate(cn),3)+" €/km";
   var allKm=t.km+t.perso;
-  $("#ikSub").textContent=soc?(allKm?Math.round(t.km/allKm*100)+" % Pro · "+(100-Math.round(t.km/allKm*100))+" % Perso":"Aucun km ce mois"):((t.perso?kmf(t.perso)+" km Perso non remboursés · ":"")+(t.fran>0?"franchise −"+nf(t.fran,1)+" km → "+nf(t.km-t.fran,1)+" km remboursés · ":"")+"cumul "+Y+" : "+nf(cn,0)+" km");
+  $("#ikSub").textContent=soc?(allKm?Math.round(t.km/allKm*100)+" % Pro · "+(100-Math.round(t.km/allKm*100))+" % Perso":"Aucun km ce mois"):((t.perso?kmf(t.perso)+" km Perso non remboursés · ":"")+(t.fran>0?nf(t.km,1)+" km parcourus − "+nf(t.fran,1)+" km de franchise · ":"")+"cumul "+Y+" : "+nf(cn,0)+" km");
   $("#barPro").style.width=(allKm?t.km/allKm*100:0)+"%";
-  tween("#kmBig","km",t.km,function(v){return nf(v,Math.abs(t.km%1)>0.001?1:0)});
+  var netKm=t.km-t.fran;tween("#kmBig","km",netKm,function(v){return nf(v,Math.abs(netKm%1)>0.001?1:0)});
   if(soc)tween("#ikV","ik",t.perso,function(v){return nf(v,0)+" km"});else tween("#ikV","ik",t.ik,eur);
   tween("#annV","ann",t.ann,eur);
   tween("#totV","tot",t.tot,eur);
   var wm=t.bad?("⚠ "+t.bad+" justificatif"+(t.bad>1?"s":"")+" à vérifier"):"";
   $("#warnV").textContent=soc?"":wm;$("#warnS").textContent=soc?wm:"";
-  $("#totSub").textContent=mix?"dont IK Pro "+eur(t.ik)+" · frais annexes "+eur(t.ann)+(t.fran>0?" · franchise −"+nf(t.fran,1)+" km ("+nf(t.km-t.fran,1)+" km remboursés)":""):"";
+  $("#totSub").textContent=mix?"dont IK Pro "+eur(t.ik)+" · frais annexes "+eur(t.ann)+(t.fran>0?" · "+nf(t.km,1)+" km parcourus − "+nf(t.fran,1)+" km de franchise":""):"";
   var list=cur().sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.id-a.id});
   $("#cnt").textContent=list.length+" ligne"+(list.length>1?"s":"");
   var old=S.items.length-list.length;
